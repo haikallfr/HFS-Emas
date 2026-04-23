@@ -48,6 +48,7 @@ class HandleInertiaRequests extends Middleware
                         'status',
                         'menu',
                         'icon',
+                        'route_name',
                     ]))
                     ->values()
                     ->all(),

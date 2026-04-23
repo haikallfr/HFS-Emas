@@ -3,7 +3,8 @@ export interface User {
     name: string;
     email: string;
     email_verified_at?: string;
-    role: 'super_admin' | 'operator';
+    role: 'super_admin' | 'operator' | 'owner' | 'director' | 'finance' | 'site_admin' | 'supervisor';
+    site_id?: number | null;
     device_fingerprint?: string | null;
 }
 
@@ -13,6 +14,7 @@ export interface ModuleItem {
     summary: string;
     status: 'active' | 'planned' | 'hidden';
     menu: boolean;
+    route_name?: string | null;
     icon:
         | 'grid'
         | 'layers'

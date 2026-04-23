@@ -90,7 +90,7 @@ class AdminDashboardController extends Controller
 
         if (! $openReport) {
             return redirect()
-                ->route('admin.dashboard')
+                ->route('admin.fraud-monitor')
                 ->with('status', 'Sesi shift tidak ditemukan atau sudah dihapus.');
         }
 
@@ -105,7 +105,7 @@ class AdminDashboardController extends Controller
 
         if (! $sessionRecord) {
             return redirect()
-                ->route('admin.dashboard')
+                ->route('admin.fraud-monitor')
                 ->with('status', 'Sesi shift tidak ditemukan atau sudah dihapus.');
         }
 
@@ -131,7 +131,7 @@ class AdminDashboardController extends Controller
         );
 
         return redirect()
-            ->route('admin.dashboard')
+            ->route('admin.fraud-monitor')
             ->with('status', 'Sesi shift berhasil dihapus.');
     }
 

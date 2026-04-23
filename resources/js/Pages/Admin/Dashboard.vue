@@ -202,14 +202,14 @@ function deleteSession(report: ShiftSession) {
         return;
     }
 
-    router.delete(route('admin.dashboard.destroy', report.open_report_id), {
+    router.delete(route('admin.fraud-monitor.destroy', report.open_report_id), {
         preserveScroll: true,
     });
 }
 
 function applyFilters() {
     router.get(
-        route('admin.dashboard'),
+        route('admin.fraud-monitor'),
         {
             ...filterForm.value,
         },
@@ -231,7 +231,7 @@ function resetFilters() {
     };
 
     router.get(
-        route('admin.dashboard'),
+        route('admin.fraud-monitor'),
         {},
         {
             preserveScroll: true,
@@ -288,10 +288,10 @@ watch(fuelPricePerLiter, (value) => {
 </script>
 
 <template>
-    <Head title="Dashboard Super Admin" />
+    <Head title="Fraud Monitor" />
 
     <AuthenticatedLayout
-        title="Dashboard Super Admin"
+        title="Fraud Monitor"
         description="Fraud Monitor fokus pada satu sesi shift. Fuel consumption dihitung dari selisih HM dan dibandingkan dengan durasi submit."
     >
         <section class="space-y-8">

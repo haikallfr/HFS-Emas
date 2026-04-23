@@ -14,7 +14,7 @@ defineProps<{
         user: {
             name: string | null;
             email: string | null;
-            role: 'super_admin' | 'operator' | null;
+            role: 'super_admin' | 'operator' | 'owner' | 'director' | 'finance' | 'site_admin' | 'supervisor' | null;
         };
     }[];
     summary: {
