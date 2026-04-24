@@ -58,6 +58,7 @@ const props = defineProps<{
         name: string;
         price_type: string;
         unit: string;
+        notes?: string | null;
         is_active: boolean;
         site?: {
             id: number;
@@ -116,6 +117,7 @@ const props = defineProps<{
         pnl_class: string;
         cashflow_class: string;
         approval_level: string | null;
+        note?: string | null;
         is_active: boolean;
     }>;
     bonusSchemes: Array<{
@@ -264,6 +266,125 @@ const targetForm = reactive({
     change_reason: '',
 });
 
+function defaultCompanyPayload() {
+    return {
+        code: '',
+        name: '',
+        legal_name: '',
+        is_active: true,
+    };
+}
+
+function defaultSitePayload() {
+    return {
+        company_id: props.options.companies[0]?.id ?? '',
+        code: '',
+        name: '',
+        location: '',
+        timezone: 'Asia/Makassar',
+        is_active: true,
+    };
+}
+
+function defaultPeriodPayload() {
+    return {
+        site_id: props.options.sites[0]?.id ?? '',
+        name: '',
+        period_year: new Date().getFullYear(),
+        period_month: new Date().getMonth() + 1,
+        start_date: '',
+        end_date: '',
+        status: 'draft',
+    };
+}
+
+function defaultReferencePricePayload() {
+    return {
+        site_id: '',
+        code: '',
+        name: '',
+        price_type: props.options.price_types[0] ?? 'gold_bijian',
+        unit: 'IDR',
+        notes: '',
+        price: 0,
+        effective_from: '',
+        change_reason: '',
+    };
+}
+
+function defaultPositionPayload() {
+    return {
+        code: '',
+        name: '',
+        job_type: '',
+        labor_class: props.options.labor_classes[0] ?? 'direct',
+        default_headcount: 1,
+        basic_salary: 0,
+        allowance: 0,
+        effective_from: '',
+        change_reason: '',
+    };
+}
+
+function defaultEquipmentPayload() {
+    return {
+        site_id: '',
+        code: '',
+        name: '',
+        equipment_type: '',
+        category: '',
+        capacity: '',
+        ownership_status: 'owned',
+        fuel_liters_per_hour: 0,
+        standard_hours_per_day: 8,
+        maintenance_standard_amount: 0,
+        maintenance_standard_basis: 'per_day',
+        sparepart_standard_amount: 0,
+        sparepart_standard_basis: 'per_day',
+        effective_from: '',
+        change_reason: '',
+    };
+}
+
+function defaultCostCategoryPayload() {
+    return {
+        code: '',
+        name: '',
+        group_name: '',
+        pnl_class: props.options.pnl_classes[0] ?? 'cogs',
+        cashflow_class: props.options.cashflow_classes[0] ?? 'operating',
+        approval_level: '',
+        note: '',
+        is_active: true,
+    };
+}
+
+function defaultBonusPayload() {
+    return {
+        code: '',
+        name: '',
+        basis_type: props.options.bonus_basis_types[0] ?? 'gram',
+        default_percentage: 0,
+        minimum_target: 0,
+        distribution: '',
+        effective_from: '',
+        change_reason: '',
+    };
+}
+
+function defaultTargetPayload() {
+    return {
+        site_id: '',
+        code: '',
+        name: '',
+        metric_key: props.options.target_metrics[0] ?? 'production_minimum',
+        target_value: 0,
+        target_band: props.options.target_bands[0] ?? 'minimum',
+        effective_from: '',
+        change_reason: '',
+    };
+}
+
 const defaultSectionKey = 'foundation-company-site';
 const activeSectionKey = ref(defaultSectionKey);
 
@@ -281,10 +402,42 @@ function showSection(sectionKey: string) {
     return activeSectionKey.value === sectionKey;
 }
 
+function focusSection(sectionKey: string) {
+    activeSectionKey.value = sectionKey;
+
+    if (typeof window !== 'undefined') {
+        window.location.hash = sectionKey;
+        window.setTimeout(() => {
+            document.getElementById(sectionKey)?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start',
+            });
+        }, 50);
+    }
+}
+
 function submit(routeName: string, payload: any) {
     router.post(route(routeName), payload, {
         preserveScroll: true,
     });
+}
+
+function destroyMaster(resource: string, id: number, label: string) {
+    if (typeof window !== 'undefined' && !window.confirm(`Hapus ${label} ini dari master data?`)) {
+        return;
+    }
+
+    router.delete(route('admin.foundation.destroy', { resource, record: id }), {
+        preserveScroll: true,
+    });
+}
+
+function toDateInput(value: string | null | undefined) {
+    if (!value) {
+        return '';
+    }
+
+    return value.slice(0, 10);
 }
 
 function formatCurrency(value: string | number | null | undefined) {
@@ -318,6 +471,179 @@ function formatDate(value: string | null | undefined) {
     return new Intl.DateTimeFormat('id-ID', {
         dateStyle: 'medium',
     }).format(new Date(value));
+}
+
+function resetCompanyForm() {
+    Object.assign(companyForm, defaultCompanyPayload());
+}
+
+function resetSiteForm() {
+    Object.assign(siteForm, defaultSitePayload());
+}
+
+function resetPeriodForm() {
+    Object.assign(periodForm, defaultPeriodPayload());
+}
+
+function resetReferencePriceForm() {
+    Object.assign(referencePriceForm, defaultReferencePricePayload());
+}
+
+function resetPositionForm() {
+    Object.assign(positionForm, defaultPositionPayload());
+}
+
+function resetEquipmentForm() {
+    Object.assign(equipmentForm, defaultEquipmentPayload());
+}
+
+function resetCostCategoryForm() {
+    Object.assign(costCategoryForm, defaultCostCategoryPayload());
+}
+
+function resetBonusForm() {
+    Object.assign(bonusForm, defaultBonusPayload());
+}
+
+function resetTargetForm() {
+    Object.assign(targetForm, defaultTargetPayload());
+}
+
+function editCompany(company: (typeof props.companies)[number]) {
+    Object.assign(companyForm, {
+        code: company.code,
+        name: company.name,
+        legal_name: company.legal_name ?? '',
+        is_active: company.is_active,
+    });
+
+    focusSection('foundation-company-site');
+}
+
+function editSite(site: (typeof props.sites)[number]) {
+    Object.assign(siteForm, {
+        company_id: site.company_id,
+        code: site.code,
+        name: site.name,
+        location: site.location ?? '',
+        timezone: site.timezone,
+        is_active: site.is_active,
+    });
+
+    focusSection('foundation-company-site');
+}
+
+function editPeriod(period: (typeof props.periods)[number]) {
+    Object.assign(periodForm, {
+        site_id: period.site?.id ?? '',
+        name: period.name,
+        period_year: period.period_year,
+        period_month: period.period_month,
+        start_date: toDateInput(period.start_date),
+        end_date: toDateInput(period.end_date),
+        status: period.status,
+    });
+
+    focusSection('foundation-period');
+}
+
+function editReferencePrice(price: (typeof props.referencePrices)[number]) {
+    Object.assign(referencePriceForm, {
+        site_id: price.site?.id ?? '',
+        code: price.code,
+        name: price.name,
+        price_type: price.price_type,
+        unit: price.unit,
+        notes: price.notes ?? '',
+        price: Number(price.current_version?.price ?? 0),
+        effective_from: toDateInput(price.current_version?.effective_from),
+        change_reason: '',
+    });
+
+    focusSection('foundation-reference-prices');
+}
+
+function editPosition(position: (typeof props.positions)[number]) {
+    Object.assign(positionForm, {
+        code: position.code,
+        name: position.name,
+        job_type: position.job_type ?? '',
+        labor_class: position.labor_class,
+        default_headcount: position.current_salary_version?.default_headcount ?? 1,
+        basic_salary: Number(position.current_salary_version?.basic_salary ?? 0),
+        allowance: Number(position.current_salary_version?.allowance ?? 0),
+        effective_from: toDateInput(position.current_salary_version?.effective_from),
+        change_reason: '',
+    });
+
+    focusSection('foundation-positions');
+}
+
+function editEquipment(equipment: (typeof props.equipments)[number]) {
+    Object.assign(equipmentForm, {
+        site_id: equipment.site?.id ?? '',
+        code: equipment.code,
+        name: equipment.name,
+        equipment_type: equipment.equipment_type,
+        category: equipment.category,
+        capacity: equipment.capacity ?? '',
+        ownership_status: equipment.ownership_status,
+        fuel_liters_per_hour: Number(equipment.current_profile_version?.fuel_liters_per_hour ?? 0),
+        standard_hours_per_day: Number(equipment.current_profile_version?.standard_hours_per_day ?? 0),
+        maintenance_standard_amount: Number(equipment.current_profile_version?.maintenance_standard_amount ?? 0),
+        maintenance_standard_basis: equipment.current_profile_version?.maintenance_standard_basis ?? 'per_day',
+        sparepart_standard_amount: Number(equipment.current_profile_version?.sparepart_standard_amount ?? 0),
+        sparepart_standard_basis: equipment.current_profile_version?.sparepart_standard_basis ?? 'per_day',
+        effective_from: toDateInput(equipment.current_profile_version?.effective_from),
+        change_reason: '',
+    });
+
+    focusSection('foundation-equipment');
+}
+
+function editCostCategory(category: (typeof props.costCategories)[number]) {
+    Object.assign(costCategoryForm, {
+        code: category.code,
+        name: category.name,
+        group_name: category.group_name,
+        pnl_class: category.pnl_class,
+        cashflow_class: category.cashflow_class,
+        approval_level: category.approval_level ?? '',
+        note: category.note ?? '',
+        is_active: category.is_active,
+    });
+
+    focusSection('foundation-costs');
+}
+
+function editBonusScheme(scheme: (typeof props.bonusSchemes)[number]) {
+    Object.assign(bonusForm, {
+        code: scheme.code,
+        name: scheme.name,
+        basis_type: scheme.basis_type,
+        default_percentage: Number(scheme.current_version?.default_percentage ?? 0),
+        minimum_target: Number(scheme.current_version?.minimum_target ?? 0),
+        distribution: scheme.current_version?.distribution?.join(', ') ?? '',
+        effective_from: toDateInput(scheme.current_version?.effective_from),
+        change_reason: '',
+    });
+
+    focusSection('foundation-bonus');
+}
+
+function editTarget(target: (typeof props.targets)[number]) {
+    Object.assign(targetForm, {
+        site_id: target.site?.id ?? '',
+        code: target.code,
+        name: target.name,
+        metric_key: target.metric_key,
+        target_value: Number(target.current_version?.target_value ?? 0),
+        target_band: target.current_version?.target_band ?? 'minimum',
+        effective_from: toDateInput(target.current_version?.effective_from),
+        change_reason: '',
+    });
+
+    focusSection('foundation-target');
 }
 
 onMounted(() => {
@@ -359,7 +685,10 @@ onBeforeUnmount(() => {
                                 <input v-model="companyForm.is_active" type="checkbox" class="h-4 w-4 rounded border-white/20 bg-transparent" />
                                 Aktif
                             </label>
-                            <button class="foundation-button" @click="submit('admin.foundation.companies.store', companyForm)">Simpan Perusahaan</button>
+                            <div class="flex flex-wrap gap-3">
+                                <button class="foundation-button" @click="submit('admin.foundation.companies.store', companyForm)">Simpan Perusahaan</button>
+                                <button type="button" class="foundation-secondary-button" @click="resetCompanyForm">Reset Form</button>
+                            </div>
                         </div>
                     </div>
 
@@ -378,7 +707,10 @@ onBeforeUnmount(() => {
                                 <input v-model="siteForm.is_active" type="checkbox" class="h-4 w-4 rounded border-white/20 bg-transparent" />
                                 Aktif
                             </label>
-                            <button class="foundation-button" @click="submit('admin.foundation.sites.store', siteForm)">Simpan Site</button>
+                            <div class="flex flex-wrap gap-3">
+                                <button class="foundation-button" @click="submit('admin.foundation.sites.store', siteForm)">Simpan Site</button>
+                                <button type="button" class="foundation-secondary-button" @click="resetSiteForm">Reset Form</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -393,7 +725,13 @@ onBeforeUnmount(() => {
                                         <div class="text-sm font-semibold text-white">{{ company.name }}</div>
                                         <div class="mt-1 text-xs text-sand-200/60">{{ company.code }} · {{ company.legal_name ?? 'Tanpa legal name' }}</div>
                                     </div>
-                                    <div class="text-xs uppercase tracking-[0.2em] text-sand-200/55">{{ company.sites_count }} site</div>
+                                    <div class="text-right">
+                                        <div class="text-xs uppercase tracking-[0.2em] text-sand-200/55">{{ company.sites_count }} site</div>
+                                        <div class="mt-3 flex justify-end gap-2">
+                                            <button type="button" class="foundation-inline-button" @click="editCompany(company)">Edit</button>
+                                            <button type="button" class="foundation-inline-danger-button" @click="destroyMaster('company', company.id, company.name)">Delete</button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -403,8 +741,16 @@ onBeforeUnmount(() => {
                         <div class="eyebrow">Daftar Site</div>
                         <div class="mt-4 grid gap-3">
                             <div v-for="site in sites" :key="`site-${site.id}`" class="rounded-[20px] border border-white/8 bg-white/[0.02] px-4 py-4">
-                                <div class="font-semibold text-white">{{ site.name }}</div>
-                                <div class="mt-1 text-xs text-sand-200/60">{{ site.code }} · {{ site.company?.name ?? 'Tanpa company' }} · {{ site.location ?? 'Lokasi belum diisi' }}</div>
+                                <div class="flex items-start justify-between gap-4">
+                                    <div>
+                                        <div class="font-semibold text-white">{{ site.name }}</div>
+                                        <div class="mt-1 text-xs text-sand-200/60">{{ site.code }} · {{ site.company?.name ?? 'Tanpa company' }} · {{ site.location ?? 'Lokasi belum diisi' }}</div>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button type="button" class="foundation-inline-button" @click="editSite(site)">Edit</button>
+                                        <button type="button" class="foundation-inline-danger-button" @click="destroyMaster('site', site.id, site.name)">Delete</button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -433,7 +779,10 @@ onBeforeUnmount(() => {
                             <option v-for="status in options.period_statuses" :key="status" :value="status">{{ status }}</option>
                         </select>
                     </div>
-                    <button class="foundation-button mt-4" @click="submit('admin.foundation.periods.store', periodForm)">Simpan Period</button>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button class="foundation-button" @click="submit('admin.foundation.periods.store', periodForm)">Simpan Period</button>
+                        <button type="button" class="foundation-secondary-button" @click="resetPeriodForm">Reset Form</button>
+                    </div>
                 </div>
 
                 <div class="overflow-hidden rounded-[24px] border border-white/10">
@@ -444,6 +793,7 @@ onBeforeUnmount(() => {
                                 <th class="px-4 py-3 font-medium">Periode</th>
                                 <th class="px-4 py-3 font-medium">Tanggal</th>
                                 <th class="px-4 py-3 font-medium">Status</th>
+                                <th class="px-4 py-3 font-medium text-right">Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -453,6 +803,12 @@ onBeforeUnmount(() => {
                                 <td class="px-4 py-3">{{ formatDate(period.start_date) }} - {{ formatDate(period.end_date) }}</td>
                                 <td class="px-4 py-3">
                                     <span class="rounded-full border border-white/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sand-100">{{ period.status }}</span>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="flex justify-end gap-2">
+                                        <button type="button" class="foundation-inline-button" @click="editPeriod(period)">Edit</button>
+                                        <button type="button" class="foundation-inline-danger-button" @click="destroyMaster('period', period.id, period.name)">Delete</button>
+                                    </div>
                                 </td>
                             </tr>
                         </tbody>
@@ -484,7 +840,10 @@ onBeforeUnmount(() => {
                         <input v-model="referencePriceForm.change_reason" type="text" placeholder="Alasan perubahan" class="foundation-input" />
                         <textarea v-model="referencePriceForm.notes" rows="3" placeholder="Catatan" class="foundation-input md:col-span-2" />
                     </div>
-                    <button class="foundation-button mt-4" @click="submit('admin.foundation.reference-prices.store', referencePriceForm)">Simpan Harga Acuan</button>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button class="foundation-button" @click="submit('admin.foundation.reference-prices.store', referencePriceForm)">Simpan Harga Acuan</button>
+                        <button type="button" class="foundation-secondary-button" @click="resetReferencePriceForm">Reset Form</button>
+                    </div>
                 </div>
                 <div class="grid gap-3">
                     <div v-for="price in referencePrices" :key="price.id" class="rounded-[24px] border border-white/10 bg-white/[0.03] px-4 py-4 text-sm text-sand-100">
@@ -496,6 +855,10 @@ onBeforeUnmount(() => {
                             <div class="text-right">
                                 <div class="font-semibold text-white">{{ formatCurrency(price.current_version?.price) }}</div>
                                 <div class="mt-1 text-xs text-sand-200/60">Efektif {{ formatDate(price.current_version?.effective_from) }}</div>
+                                <div class="mt-3 flex justify-end gap-2">
+                                    <button type="button" class="foundation-inline-button" @click="editReferencePrice(price)">Edit</button>
+                                    <button type="button" class="foundation-inline-danger-button" @click="destroyMaster('reference-price', price.id, price.name)">Delete</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -523,7 +886,10 @@ onBeforeUnmount(() => {
                         <input v-model="positionForm.effective_from" type="date" class="foundation-input" />
                         <input v-model="positionForm.change_reason" type="text" placeholder="Alasan perubahan" class="foundation-input md:col-span-2" />
                     </div>
-                    <button class="foundation-button mt-4" @click="submit('admin.foundation.positions.store', positionForm)">Simpan Jabatan</button>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button class="foundation-button" @click="submit('admin.foundation.positions.store', positionForm)">Simpan Jabatan</button>
+                        <button type="button" class="foundation-secondary-button" @click="resetPositionForm">Reset Form</button>
+                    </div>
                 </div>
                 <div class="grid gap-3">
                     <div v-for="position in positions" :key="position.id" class="rounded-[24px] border border-white/10 bg-white/[0.03] px-4 py-4 text-sm text-sand-100">
@@ -535,6 +901,10 @@ onBeforeUnmount(() => {
                             <div class="text-right text-xs text-sand-200/72">
                                 <div>{{ formatCurrency(position.current_salary_version?.basic_salary) }} + {{ formatCurrency(position.current_salary_version?.allowance) }}</div>
                                 <div class="mt-1">HC {{ position.current_salary_version?.default_headcount ?? '-' }}</div>
+                                <div class="mt-3 flex justify-end gap-2">
+                                    <button type="button" class="foundation-inline-button" @click="editPosition(position)">Edit</button>
+                                    <button type="button" class="foundation-inline-danger-button" @click="destroyMaster('position', position.id, position.name)">Delete</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -569,7 +939,10 @@ onBeforeUnmount(() => {
                         <input v-model="equipmentForm.effective_from" type="date" class="foundation-input" />
                         <input v-model="equipmentForm.change_reason" type="text" placeholder="Alasan perubahan" class="foundation-input" />
                     </div>
-                    <button class="foundation-button mt-4" @click="submit('admin.foundation.equipments.store', equipmentForm)">Simpan Alat</button>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button class="foundation-button" @click="submit('admin.foundation.equipments.store', equipmentForm)">Simpan Alat</button>
+                        <button type="button" class="foundation-secondary-button" @click="resetEquipmentForm">Reset Form</button>
+                    </div>
                 </div>
                 <div class="grid gap-3">
                     <div v-for="equipment in equipments" :key="equipment.id" class="rounded-[24px] border border-white/10 bg-white/[0.03] px-4 py-4 text-sm text-sand-100">
@@ -581,6 +954,10 @@ onBeforeUnmount(() => {
                             <div class="text-right text-xs text-sand-200/72">
                                 <div>{{ formatNumber(equipment.current_profile_version?.fuel_liters_per_hour) }} L/Jam</div>
                                 <div class="mt-1">{{ formatNumber(equipment.current_profile_version?.standard_hours_per_day) }} Jam/Hari</div>
+                                <div class="mt-3 flex justify-end gap-2">
+                                    <button type="button" class="foundation-inline-button" @click="editEquipment(equipment)">Edit</button>
+                                    <button type="button" class="foundation-inline-danger-button" @click="destroyMaster('equipment', equipment.id, equipment.name)">Delete</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -612,7 +989,10 @@ onBeforeUnmount(() => {
                             Aktif
                         </label>
                     </div>
-                    <button class="foundation-button mt-4" @click="submit('admin.foundation.cost-categories.store', costCategoryForm)">Simpan Kategori Biaya</button>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button class="foundation-button" @click="submit('admin.foundation.cost-categories.store', costCategoryForm)">Simpan Kategori Biaya</button>
+                        <button type="button" class="foundation-secondary-button" @click="resetCostCategoryForm">Reset Form</button>
+                    </div>
                 </div>
                 <div class="overflow-hidden rounded-[24px] border border-white/10">
                     <table class="min-w-full text-left text-sm text-sand-100">
@@ -622,6 +1002,7 @@ onBeforeUnmount(() => {
                                 <th class="px-4 py-3 font-medium">P&L</th>
                                 <th class="px-4 py-3 font-medium">Cashflow</th>
                                 <th class="px-4 py-3 font-medium">Approval</th>
+                                <th class="px-4 py-3 font-medium text-right">Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -630,6 +1011,12 @@ onBeforeUnmount(() => {
                                 <td class="px-4 py-3 uppercase">{{ category.pnl_class }}</td>
                                 <td class="px-4 py-3 uppercase">{{ category.cashflow_class }}</td>
                                 <td class="px-4 py-3">{{ category.approval_level ?? '-' }}</td>
+                                <td class="px-4 py-3">
+                                    <div class="flex justify-end gap-2">
+                                        <button type="button" class="foundation-inline-button" @click="editCostCategory(category)">Edit</button>
+                                        <button type="button" class="foundation-inline-danger-button" @click="destroyMaster('cost-category', category.id, category.name)">Delete</button>
+                                    </div>
+                                </td>
                             </tr>
                         </tbody>
                     </table>
@@ -656,7 +1043,10 @@ onBeforeUnmount(() => {
                         <input v-model="bonusForm.change_reason" type="text" placeholder="Alasan perubahan" class="foundation-input" />
                         <textarea v-model="bonusForm.distribution" rows="3" placeholder="Distribusi per jabatan, pisahkan dengan koma" class="foundation-input" />
                     </div>
-                    <button class="foundation-button mt-4" @click="submit('admin.foundation.bonus-schemes.store', bonusForm)">Simpan Skema Bonus</button>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button class="foundation-button" @click="submit('admin.foundation.bonus-schemes.store', bonusForm)">Simpan Skema Bonus</button>
+                        <button type="button" class="foundation-secondary-button" @click="resetBonusForm">Reset Form</button>
+                    </div>
                 </div>
                 <div class="grid gap-3">
                     <div v-for="scheme in bonusSchemes" :key="scheme.id" class="rounded-[24px] border border-white/10 bg-white/[0.03] px-4 py-4 text-sm text-sand-100">
@@ -668,6 +1058,10 @@ onBeforeUnmount(() => {
                             <div class="text-right text-xs text-sand-200/72">
                                 <div>{{ formatNumber(scheme.current_version?.default_percentage) }}%</div>
                                 <div class="mt-1">Target {{ formatNumber(scheme.current_version?.minimum_target) }}</div>
+                                <div class="mt-3 flex justify-end gap-2">
+                                    <button type="button" class="foundation-inline-button" @click="editBonusScheme(scheme)">Edit</button>
+                                    <button type="button" class="foundation-inline-danger-button" @click="destroyMaster('bonus-scheme', scheme.id, scheme.name)">Delete</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -699,7 +1093,10 @@ onBeforeUnmount(() => {
                         <input v-model="targetForm.effective_from" type="date" class="foundation-input" />
                         <input v-model="targetForm.change_reason" type="text" placeholder="Alasan perubahan" class="foundation-input" />
                     </div>
-                    <button class="foundation-button mt-4" @click="submit('admin.foundation.targets.store', targetForm)">Simpan Target</button>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button class="foundation-button" @click="submit('admin.foundation.targets.store', targetForm)">Simpan Target</button>
+                        <button type="button" class="foundation-secondary-button" @click="resetTargetForm">Reset Form</button>
+                    </div>
                 </div>
                 <div class="grid gap-3">
                     <div v-for="target in targets" :key="target.id" class="rounded-[24px] border border-white/10 bg-white/[0.03] px-4 py-4 text-sm text-sand-100">
@@ -711,6 +1108,10 @@ onBeforeUnmount(() => {
                             <div class="text-right text-xs text-sand-200/72">
                                 <div>{{ formatNumber(target.current_version?.target_value) }}</div>
                                 <div class="mt-1">{{ target.current_version?.target_band ?? '-' }}</div>
+                                <div class="mt-3 flex justify-end gap-2">
+                                    <button type="button" class="foundation-inline-button" @click="editTarget(target)">Edit</button>
+                                    <button type="button" class="foundation-inline-danger-button" @click="destroyMaster('target', target.id, target.name)">Delete</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -751,5 +1152,66 @@ onBeforeUnmount(() => {
 
 .foundation-button:hover {
     opacity: 0.9;
+}
+
+.foundation-secondary-button,
+.foundation-inline-button,
+.foundation-inline-danger-button {
+    border-radius: 9999px;
+    padding: 0.72rem 1rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    transition: opacity 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.foundation-secondary-button,
+.foundation-inline-button {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 248, 240, 1);
+}
+
+.foundation-inline-button,
+.foundation-inline-danger-button {
+    padding: 0.55rem 0.85rem;
+    letter-spacing: 0.12em;
+}
+
+.foundation-inline-danger-button {
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    background: rgba(127, 29, 29, 0.16);
+    color: rgba(254, 226, 226, 1);
+}
+
+.foundation-secondary-button:hover,
+.foundation-inline-button:hover,
+.foundation-inline-danger-button:hover {
+    opacity: 0.92;
+}
+
+:global(.theme-light) .foundation-input {
+    border-color: rgba(148, 163, 184, 0.35);
+    background: rgba(255, 255, 255, 0.92);
+    color: rgba(15, 23, 42, 1);
+}
+
+:global(.theme-light) .foundation-input:focus {
+    border-color: rgba(245, 158, 11, 0.45);
+    background: rgba(255, 255, 255, 1);
+}
+
+:global(.theme-light) .foundation-secondary-button,
+:global(.theme-light) .foundation-inline-button {
+    border-color: rgba(148, 163, 184, 0.35);
+    background: rgba(255, 255, 255, 0.92);
+    color: rgba(15, 23, 42, 1);
+}
+
+:global(.theme-light) .foundation-inline-danger-button {
+    border-color: rgba(239, 68, 68, 0.3);
+    background: rgba(254, 242, 242, 0.95);
+    color: rgba(153, 27, 27, 1);
 }
 </style>

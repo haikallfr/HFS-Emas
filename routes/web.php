@@ -66,6 +66,7 @@ Route::middleware(['auth', 'role:super_admin,finance'])->group(function () {
     Route::post('/admin/foundation/cost-categories', [FoundationController::class, 'storeCostCategory'])->name('admin.foundation.cost-categories.store');
     Route::post('/admin/foundation/bonus-schemes', [FoundationController::class, 'storeBonusScheme'])->name('admin.foundation.bonus-schemes.store');
     Route::post('/admin/foundation/targets', [FoundationController::class, 'storeTargetParameter'])->name('admin.foundation.targets.store');
+    Route::delete('/admin/foundation/{resource}/{record}', [FoundationController::class, 'destroy'])->name('admin.foundation.destroy');
 });
 
 Route::middleware(['auth', 'role:super_admin,owner,director,finance,site_admin,supervisor'])->group(function () {

@@ -67,9 +67,6 @@ onBeforeUnmount(() => {
             <div class="min-w-0">
                 <div v-if="eyebrow" class="eyebrow">{{ eyebrow }}</div>
                 <h2 class="mt-2 text-xl font-semibold text-white sm:text-2xl">{{ title }}</h2>
-                <p v-if="description" class="mt-2 max-w-3xl text-sm leading-7 text-sand-200/70">
-                    {{ description }}
-                </p>
             </div>
             <div class="flex shrink-0 items-center gap-3">
                 <slot name="meta" />

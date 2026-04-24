@@ -16,6 +16,7 @@ use App\Models\MonthlyTaxEntry;
 use App\Models\PositionHeader;
 use App\Models\Site;
 use App\Models\User;
+use Database\Seeders\EnterpriseHealthyDatasetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -26,7 +27,7 @@ class EnterpriseWorkflowTest extends TestCase
 
     public function test_super_admin_can_store_daily_operation_flow(): void
     {
-        $this->seed();
+        $this->seed(EnterpriseHealthyDatasetSeeder::class);
 
         $user = User::query()->where('email', 'haikal@local.test')->firstOrFail();
         $site = Site::query()->firstOrFail();
@@ -83,7 +84,7 @@ class EnterpriseWorkflowTest extends TestCase
 
     public function test_reporting_reads_daily_and_closing_data(): void
     {
-        $this->seed();
+        $this->seed(EnterpriseHealthyDatasetSeeder::class);
 
         $user = User::query()->where('email', 'haikal@local.test')->firstOrFail();
         $site = Site::query()->firstOrFail();

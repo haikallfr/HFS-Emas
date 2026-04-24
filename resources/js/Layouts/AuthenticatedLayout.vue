@@ -7,6 +7,8 @@ import type { ModuleItem, PageProps } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+type ThemeMode = 'dark' | 'light';
+
 const props = defineProps<{
     title?: string;
     description?: string;
@@ -17,11 +19,11 @@ const sidebarMinimized = ref(false);
 const dashboardMenuOpen = ref(true);
 const operatorMenuOpen = ref(true);
 const masterDataMenuOpen = ref(true);
-const operationsMenuOpen = ref(true);
 const closingMenuOpen = ref(true);
 const reportingMenuOpen = ref(true);
 const kpiMenuOpen = ref(true);
 const currentHash = ref('');
+const themeMode = ref<ThemeMode>('dark');
 const page = usePage<PageProps>();
 
 const currentRole = computed(() => page.props.auth.user?.role ?? 'operator');
@@ -373,6 +375,7 @@ const operatorLinks = computed(() => [
         : []),
 ]);
 const operatorSectionActive = computed(() => operatorLinks.value.some((link) => link.active));
+const headerSectionLinks = computed(() => (isAdminWorkspace.value ? operationsLinks.value : []));
 
 const statusLabel: Record<ModuleItem['status'], string> = {
     active: 'Aktif',
@@ -388,8 +391,16 @@ function isModuleActive(module: ModuleItem) {
     return module.route_name ? route().current(module.route_name) : route().current('modules.show', module.slug);
 }
 
+function isHashHref(href: string) {
+    return href.includes('#');
+}
+
 function toggleSidebar() {
     sidebarMinimized.value = !sidebarMinimized.value;
+}
+
+function toggleThemeMode() {
+    themeMode.value = themeMode.value === 'dark' ? 'light' : 'dark';
 }
 
 function toggleDashboardMenu() {
@@ -402,10 +413,6 @@ function toggleOperatorMenu() {
 
 function toggleMasterDataMenu() {
     masterDataMenuOpen.value = !masterDataMenuOpen.value;
-}
-
-function toggleOperationsMenu() {
-    operationsMenuOpen.value = !operationsMenuOpen.value;
 }
 
 function toggleClosingMenu() {
@@ -426,15 +433,23 @@ function syncCurrentHash() {
     }
 }
 
+function applyThemeMode() {
+    if (typeof document === 'undefined') {
+        return;
+    }
+
+    document.documentElement.style.colorScheme = themeMode.value;
+}
+
 onMounted(() => {
     const savedSidebarState = window.localStorage.getItem('hfs-sidebar-minimized');
     const savedDashboardMenuState = window.localStorage.getItem('hfs-dashboard-menu-open');
     const savedOperatorMenuState = window.localStorage.getItem('hfs-operator-menu-open');
     const savedMasterDataMenuState = window.localStorage.getItem('hfs-master-data-menu-open');
-    const savedOperationsMenuState = window.localStorage.getItem('hfs-operations-menu-open');
     const savedClosingMenuState = window.localStorage.getItem('hfs-closing-menu-open');
     const savedReportingMenuState = window.localStorage.getItem('hfs-reporting-menu-open');
     const savedKpiMenuState = window.localStorage.getItem('hfs-kpi-menu-open');
+    const savedThemeMode = window.localStorage.getItem('hfs-theme-mode');
 
     if (savedSidebarState !== null) {
         sidebarMinimized.value = savedSidebarState === 'true';
@@ -452,10 +467,6 @@ onMounted(() => {
         masterDataMenuOpen.value = savedMasterDataMenuState === 'true';
     }
 
-    if (savedOperationsMenuState !== null) {
-        operationsMenuOpen.value = savedOperationsMenuState === 'true';
-    }
-
     if (savedClosingMenuState !== null) {
         closingMenuOpen.value = savedClosingMenuState === 'true';
     }
@@ -468,20 +479,20 @@ onMounted(() => {
         kpiMenuOpen.value = savedKpiMenuState === 'true';
     }
 
-    if (operatorSectionActive.value) {
-        operatorMenuOpen.value = true;
+    if (savedThemeMode === 'light' || savedThemeMode === 'dark') {
+        themeMode.value = savedThemeMode;
     }
 
     if (dashboardSectionActive.value) {
         dashboardMenuOpen.value = true;
     }
 
-    if (masterDataSectionActive.value) {
-        masterDataMenuOpen.value = true;
+    if (operatorSectionActive.value) {
+        operatorMenuOpen.value = true;
     }
 
-    if (operationsSectionActive.value) {
-        operationsMenuOpen.value = true;
+    if (masterDataSectionActive.value) {
+        masterDataMenuOpen.value = true;
     }
 
     if (closingSectionActive.value) {
@@ -497,6 +508,7 @@ onMounted(() => {
     }
 
     syncCurrentHash();
+    applyThemeMode();
     window.addEventListener('hashchange', syncCurrentHash);
 });
 
@@ -516,10 +528,6 @@ watch(masterDataMenuOpen, (value) => {
     window.localStorage.setItem('hfs-master-data-menu-open', String(value));
 });
 
-watch(operationsMenuOpen, (value) => {
-    window.localStorage.setItem('hfs-operations-menu-open', String(value));
-});
-
 watch(closingMenuOpen, (value) => {
     window.localStorage.setItem('hfs-closing-menu-open', String(value));
 });
@@ -532,6 +540,11 @@ watch(kpiMenuOpen, (value) => {
     window.localStorage.setItem('hfs-kpi-menu-open', String(value));
 });
 
+watch(themeMode, (value) => {
+    window.localStorage.setItem('hfs-theme-mode', value);
+    applyThemeMode();
+});
+
 onBeforeUnmount(() => {
     if (typeof window !== 'undefined') {
         window.removeEventListener('hashchange', syncCurrentHash);
@@ -540,16 +553,23 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="min-h-screen bg-coal-950 text-sand-50">
-        <div class="absolute inset-x-0 top-0 h-96 bg-[radial-gradient(circle_at_top,_rgba(255,191,71,0.18),_transparent_52%)]" />
+    <div class="app-shell min-h-screen" :class="themeMode === 'light' ? 'theme-light' : 'theme-dark'">
+        <div class="app-spotlight absolute inset-x-0 top-0 h-96" />
         <div class="relative mx-auto flex min-h-screen max-w-[1600px] flex-col lg:flex-row">
             <aside
-                class="border-b border-white/8 px-5 py-5 transition-all duration-300 lg:border-b-0 lg:border-r lg:px-6 lg:py-7"
+                class="app-sidebar border-b border-white/8 px-5 py-5 transition-all duration-300 lg:border-b-0 lg:border-r lg:px-6 lg:py-7"
                 :class="sidebarMinimized ? 'lg:w-[108px]' : 'lg:w-[300px]'"
             >
                 <div class="flex items-center justify-between gap-4 lg:block">
-                    <div class="flex items-center justify-between gap-3">
-                        <Link :href="route('dashboard')" class="inline-flex min-w-0 items-center gap-4">
+                    <div
+                        class="flex items-center justify-between gap-3"
+                        :class="sidebarMinimized ? 'lg:flex-col lg:items-center lg:justify-center lg:gap-3' : ''"
+                    >
+                        <Link
+                            :href="route('dashboard')"
+                            class="inline-flex min-w-0 items-center gap-4"
+                            :class="sidebarMinimized ? 'lg:justify-center' : ''"
+                        >
                             <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-300/12 text-amber-200">
                                 <ApplicationLogo class="h-8 w-8" />
                             </span>
@@ -565,11 +585,12 @@ onBeforeUnmount(() => {
 
                         <button
                             type="button"
-                            class="hidden h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xs font-semibold uppercase tracking-[0.18em] text-sand-200/70 transition hover:border-white/20 hover:bg-white/8 lg:inline-flex"
+                            class="hidden items-center justify-center border border-white/10 bg-white/5 text-sand-200/70 transition hover:border-white/20 hover:bg-white/8 lg:inline-flex"
+                            :class="sidebarMinimized ? 'h-14 w-14 rounded-[24px]' : 'h-12 w-12 rounded-2xl'"
                             :title="sidebarMinimized ? 'Expand sidebar' : 'Minimize sidebar'"
                             @click="toggleSidebar"
                         >
-                            {{ sidebarMinimized ? '>>' : '<<' }}
+                            <IconGlyph :name="sidebarMinimized ? 'chevrons-right' : 'chevrons-left'" icon-class="h-4 w-4" />
                         </button>
                     </div>
 
@@ -589,7 +610,8 @@ onBeforeUnmount(() => {
                     <div class="space-y-4">
                         <div v-if="!sidebarMinimized" class="eyebrow">Workspace</div>
                         <nav class="space-y-2">
-                            <div v-if="isAdminWorkspace && dashboardLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
+                            <template v-if="isAdminWorkspace">
+                            <div v-if="dashboardLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
                                 <button
                                     type="button"
                                     class="flex w-full items-center gap-4 rounded-[22px] px-3 py-3 text-left transition hover:bg-white/5"
@@ -607,14 +629,11 @@ onBeforeUnmount(() => {
                                                 {{ dashboardMenuOpen ? 'Hide' : 'Show' }}
                                             </span>
                                         </div>
-                                        <div class="mt-1 text-xs text-sand-200/55">
-                                            Ringkasan eksekutif, alert, kontrol, keuangan, dan trend.
-                                        </div>
                                     </div>
                                 </button>
 
                                 <div
-                                    v-if="(sidebarMinimized || dashboardMenuOpen) && dashboardLinks.length > 0"
+                                    v-if="dashboardMenuOpen && dashboardLinks.length > 0"
                                     class="space-y-2"
                                     :class="sidebarMinimized ? 'mt-2' : 'mt-3'"
                                 >
@@ -634,30 +653,10 @@ onBeforeUnmount(() => {
                                         </span>
                                         <div v-if="!sidebarMinimized">
                                             <div class="text-sm font-semibold text-white">{{ link.title }}</div>
-                                            <div class="text-xs text-sand-200/55">{{ link.description }}</div>
                                         </div>
                                     </a>
                                 </div>
                             </div>
-
-                            <Link
-                                v-else
-                                :href="primaryLink.href"
-                                class="sidebar-link"
-                                :class="{
-                                    'sidebar-link-active': primaryLink.active,
-                                    'justify-center px-2': sidebarMinimized,
-                                }"
-                                :title="primaryLink.title"
-                            >
-                                <span class="sidebar-icon">
-                                    <IconGlyph :name="primaryLink.icon" />
-                                </span>
-                                <div v-if="!sidebarMinimized" class="min-w-0">
-                                    <div class="truncate text-sm font-semibold text-white">{{ primaryLink.title }}</div>
-                                    <div class="truncate text-xs text-sand-200/55">{{ primaryLink.description }}</div>
-                                </div>
-                            </Link>
 
                             <div v-if="operatorLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
                                 <button
@@ -677,14 +676,11 @@ onBeforeUnmount(() => {
                                                 {{ operatorMenuOpen ? 'Hide' : 'Show' }}
                                             </span>
                                         </div>
-                                        <div class="mt-1 text-xs text-sand-200/55">
-                                            Dashboard utama, audit log, dan unit operator.
-                                        </div>
                                     </div>
                                 </button>
 
                                 <div
-                                    v-if="(sidebarMinimized || operatorMenuOpen) && operatorLinks.length > 0"
+                                    v-if="operatorMenuOpen && operatorLinks.length > 0"
                                     class="space-y-2"
                                     :class="sidebarMinimized ? 'mt-2' : 'mt-3'"
                                 >
@@ -704,13 +700,12 @@ onBeforeUnmount(() => {
                                         </span>
                                         <div v-if="!sidebarMinimized">
                                             <div class="text-sm font-semibold text-white">{{ link.title }}</div>
-                                            <div class="text-xs text-sand-200/55">{{ link.description }}</div>
                                         </div>
                                     </Link>
                                 </div>
                             </div>
 
-                            <div v-if="isAdminWorkspace && masterDataLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
+                            <div v-if="masterDataLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
                                 <button
                                     type="button"
                                     class="flex w-full items-center gap-4 rounded-[22px] px-3 py-3 text-left transition hover:bg-white/5"
@@ -728,14 +723,11 @@ onBeforeUnmount(() => {
                                                 {{ masterDataMenuOpen ? 'Hide' : 'Show' }}
                                             </span>
                                         </div>
-                                        <div class="mt-1 text-xs text-sand-200/55">
-                                            Company, site, period, harga, jabatan, alat, biaya, bonus, dan target.
-                                        </div>
                                     </div>
                                 </button>
 
                                 <div
-                                    v-if="(sidebarMinimized || masterDataMenuOpen) && masterDataLinks.length > 0"
+                                    v-if="masterDataMenuOpen && masterDataLinks.length > 0"
                                     class="space-y-2"
                                     :class="sidebarMinimized ? 'mt-2' : 'mt-3'"
                                 >
@@ -755,64 +747,28 @@ onBeforeUnmount(() => {
                                         </span>
                                         <div v-if="!sidebarMinimized">
                                             <div class="text-sm font-semibold text-white">{{ link.title }}</div>
-                                            <div class="text-xs text-sand-200/55">{{ link.description }}</div>
                                         </div>
                                     </a>
                                 </div>
                             </div>
 
-                            <div v-if="isAdminWorkspace && operationsLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
-                                <button
-                                    type="button"
+                            <div class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
+                                <Link
+                                    :href="route('admin.operations.index')"
                                     class="flex w-full items-center gap-4 rounded-[22px] px-3 py-3 text-left transition hover:bg-white/5"
                                     :class="{ 'bg-white/5': operationsSectionActive }"
-                                    title="Toggle Input Harian menu"
-                                    @click="toggleOperationsMenu"
+                                    title="Buka Input Harian"
                                 >
                                     <span class="sidebar-icon">
                                         <IconGlyph name="activity" />
                                     </span>
                                     <div v-if="!sidebarMinimized" class="min-w-0 flex-1">
-                                        <div class="flex items-center justify-between gap-3">
-                                            <div class="truncate text-sm font-semibold text-white">Input Harian</div>
-                                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">
-                                                {{ operationsMenuOpen ? 'Hide' : 'Show' }}
-                                            </span>
-                                        </div>
-                                        <div class="mt-1 text-xs text-sand-200/55">
-                                            Produksi, alat & BBM, biaya, maintenance, dan review harian.
-                                        </div>
+                                        <div class="truncate text-sm font-semibold text-white">Input Harian</div>
                                     </div>
-                                </button>
-
-                                <div
-                                    v-if="(sidebarMinimized || operationsMenuOpen) && operationsLinks.length > 0"
-                                    class="space-y-2"
-                                    :class="sidebarMinimized ? 'mt-2' : 'mt-3'"
-                                >
-                                    <a
-                                        v-for="link in operationsLinks"
-                                        :key="link.key"
-                                        :href="link.href"
-                                        class="sidebar-link"
-                                        :class="{
-                                            'sidebar-link-active': link.active,
-                                            'justify-center px-2': sidebarMinimized,
-                                        }"
-                                        :title="link.title"
-                                    >
-                                        <span class="sidebar-icon">
-                                            <IconGlyph :name="link.icon" />
-                                        </span>
-                                        <div v-if="!sidebarMinimized">
-                                            <div class="text-sm font-semibold text-white">{{ link.title }}</div>
-                                            <div class="text-xs text-sand-200/55">{{ link.description }}</div>
-                                        </div>
-                                    </a>
-                                </div>
+                                </Link>
                             </div>
 
-                            <div v-if="isAdminWorkspace && closingLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
+                            <div v-if="closingLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
                                 <button
                                     type="button"
                                     class="flex w-full items-center gap-4 rounded-[22px] px-3 py-3 text-left transition hover:bg-white/5"
@@ -830,14 +786,11 @@ onBeforeUnmount(() => {
                                                 {{ closingMenuOpen ? 'Hide' : 'Show' }}
                                             </span>
                                         </div>
-                                        <div class="mt-1 text-xs text-sand-200/55">
-                                            Workflow, payroll, overhead, penyesuaian, dan preview closing.
-                                        </div>
                                     </div>
                                 </button>
 
                                 <div
-                                    v-if="(sidebarMinimized || closingMenuOpen) && closingLinks.length > 0"
+                                    v-if="closingMenuOpen && closingLinks.length > 0"
                                     class="space-y-2"
                                     :class="sidebarMinimized ? 'mt-2' : 'mt-3'"
                                 >
@@ -857,13 +810,12 @@ onBeforeUnmount(() => {
                                         </span>
                                         <div v-if="!sidebarMinimized">
                                             <div class="text-sm font-semibold text-white">{{ link.title }}</div>
-                                            <div class="text-xs text-sand-200/55">{{ link.description }}</div>
                                         </div>
                                     </a>
                                 </div>
                             </div>
 
-                            <div v-if="isAdminWorkspace && reportingLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
+                            <div v-if="reportingLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
                                 <button
                                     type="button"
                                     class="flex w-full items-center gap-4 rounded-[22px] px-3 py-3 text-left transition hover:bg-white/5"
@@ -881,14 +833,11 @@ onBeforeUnmount(() => {
                                                 {{ reportingMenuOpen ? 'Hide' : 'Show' }}
                                             </span>
                                         </div>
-                                        <div class="mt-1 text-xs text-sand-200/55">
-                                            Laporan inti, biaya, alat, payroll, dan export final.
-                                        </div>
                                     </div>
                                 </button>
 
                                 <div
-                                    v-if="(sidebarMinimized || reportingMenuOpen) && reportingLinks.length > 0"
+                                    v-if="reportingMenuOpen && reportingLinks.length > 0"
                                     class="space-y-2"
                                     :class="sidebarMinimized ? 'mt-2' : 'mt-3'"
                                 >
@@ -908,13 +857,12 @@ onBeforeUnmount(() => {
                                         </span>
                                         <div v-if="!sidebarMinimized">
                                             <div class="text-sm font-semibold text-white">{{ link.title }}</div>
-                                            <div class="text-xs text-sand-200/55">{{ link.description }}</div>
                                         </div>
                                     </a>
                                 </div>
                             </div>
 
-                            <div v-if="isAdminWorkspace && kpiLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
+                            <div v-if="kpiLinks.length > 0" class="rounded-[28px] border border-white/8 bg-white/[0.03] p-2">
                                 <button
                                     type="button"
                                     class="flex w-full items-center gap-4 rounded-[22px] px-3 py-3 text-left transition hover:bg-white/5"
@@ -932,14 +880,11 @@ onBeforeUnmount(() => {
                                                 {{ kpiMenuOpen ? 'Hide' : 'Show' }}
                                             </span>
                                         </div>
-                                        <div class="mt-1 text-xs text-sand-200/55">
-                                            Profitability, cash health, target, dan utilisasi alat.
-                                        </div>
                                     </div>
                                 </button>
 
                                 <div
-                                    v-if="(sidebarMinimized || kpiMenuOpen) && kpiLinks.length > 0"
+                                    v-if="kpiMenuOpen && kpiLinks.length > 0"
                                     class="space-y-2"
                                     :class="sidebarMinimized ? 'mt-2' : 'mt-3'"
                                 >
@@ -959,11 +904,30 @@ onBeforeUnmount(() => {
                                         </span>
                                         <div v-if="!sidebarMinimized">
                                             <div class="text-sm font-semibold text-white">{{ link.title }}</div>
-                                            <div class="text-xs text-sand-200/55">{{ link.description }}</div>
                                         </div>
                                     </a>
                                 </div>
                             </div>
+
+                            </template>
+
+                            <Link
+                                v-else
+                                :href="primaryLink.href"
+                                class="sidebar-link"
+                                :class="{
+                                    'sidebar-link-active': primaryLink.active,
+                                    'justify-center px-2': sidebarMinimized,
+                                }"
+                                :title="primaryLink.title"
+                            >
+                                <span class="sidebar-icon">
+                                    <IconGlyph :name="primaryLink.icon" />
+                                </span>
+                                <div v-if="!sidebarMinimized" class="min-w-0">
+                                    <div class="truncate text-sm font-semibold text-white">{{ primaryLink.title }}</div>
+                                </div>
+                            </Link>
 
                             <Link
                                 v-for="module in isAdminWorkspace ? visibleModules : []"
@@ -986,66 +950,85 @@ onBeforeUnmount(() => {
                                             {{ statusLabel[module.status] }}
                                         </span>
                                     </div>
-                                    <div class="truncate text-xs text-sand-200/55">{{ module.summary }}</div>
                                 </div>
                             </Link>
                         </nav>
-                    </div>
-
-                    <div v-if="!sidebarMinimized" class="rounded-[28px] border border-white/10 bg-white/5 p-5">
-                        <div class="eyebrow">{{ isAdminWorkspace ? 'Review' : 'Operator' }}</div>
-                        <div class="mt-3 text-sm leading-7 text-sand-200/74">
-                            {{
-                                isAdminWorkspace
-                                    ? 'Sidebar ini memisahkan executive dashboard, approval, fraud monitor, fondasi master, operasional harian, closing, serta laporan final.'
-                                    : 'Halaman operator dibuat sesingkat mungkin agar laporan HM bisa dikirim cepat dari perangkat mobile.'
-                            }}
-                        </div>
                     </div>
                 </div>
             </aside>
 
             <div class="min-w-0 flex-1 px-5 py-5 lg:px-8 lg:py-7">
-                <header class="flex flex-col gap-6 border-b border-white/8 pb-6 lg:flex-row lg:items-start lg:justify-between">
-                    <div class="space-y-3">
-                        <div class="eyebrow">Internal Mining System</div>
-                        <h1 class="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                            {{ props.title ?? 'Dashboard' }}
-                        </h1>
-                        <p v-if="props.description" class="max-w-3xl text-sm leading-7 text-sand-200/72">
-                            {{ props.description }}
-                        </p>
-                    </div>
-
-                    <div class="flex items-center gap-3 self-start">
-                        <Link :href="route('profile.edit')" class="chip-link">Profil</Link>
-                        <Dropdown align="right" width="48">
-                            <template #trigger>
-                                <span class="inline-flex rounded-full">
-                                    <button
-                                        type="button"
-                                        class="inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/5 px-4 py-3 text-sm text-sand-100 transition hover:border-white/20 hover:bg-white/8"
+                <header class="app-header space-y-6 border-b border-white/8 pb-6">
+                    <div class="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+                        <div class="min-w-0 flex-1 space-y-4">
+                            <div v-if="headerSectionLinks.length > 0" class="pb-1">
+                                <div class="flex flex-wrap gap-2">
+                                    <component
+                                        :is="isHashHref(link.href) ? 'a' : Link"
+                                        v-for="link in headerSectionLinks"
+                                        :key="link.key"
+                                        :href="link.href"
+                                        class="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm transition"
+                                        :class="link.active
+                                            ? 'border-amber-300/35 bg-amber-300/10 text-white'
+                                            : 'border-white/10 bg-white/[0.03] text-sand-100 hover:border-white/15 hover:bg-white/[0.06]'"
                                     >
-                                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-amber-300/15 font-semibold text-amber-100">
-                                            {{ $page.props.auth.user?.name?.charAt(0) }}
+                                        <span class="text-amber-100/80">
+                                            <IconGlyph :name="link.icon" />
                                         </span>
-                                        <span class="text-left">
-                                            <span class="block font-semibold">{{ $page.props.auth.user?.name }}</span>
-                                            <span class="block text-xs text-sand-200/50">{{ $page.props.auth.user?.email }}</span>
-                                        </span>
-                                    </button>
-                                </span>
-                            </template>
+                                        <span class="truncate font-semibold">{{ link.title }}</span>
+                                    </component>
+                                </div>
+                            </div>
 
-                            <template #content>
-                                <DropdownLink :href="route('profile.edit')">Profile</DropdownLink>
-                                <DropdownLink :href="route('logout')" method="post" as="button">Log Out</DropdownLink>
-                            </template>
-                        </Dropdown>
+                            <div class="space-y-3">
+                                <div class="eyebrow">Internal Mining System</div>
+                                <h1 class="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                                    {{ props.title ?? 'Dashboard' }}
+                                </h1>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 self-start">
+                            <button type="button" class="chip-link" @click="toggleThemeMode">
+                                {{ themeMode === 'dark' ? 'Mode Terang' : 'Mode Gelap' }}
+                            </button>
+                            <Link :href="route('profile.edit')" class="chip-link">Profil</Link>
+                            <Dropdown align="right" width="48">
+                                <template #trigger>
+                                    <span class="inline-flex rounded-full">
+                                        <button
+                                            type="button"
+                                            class="inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/5 px-4 py-3 text-sm text-sand-100 transition hover:border-white/20 hover:bg-white/8"
+                                        >
+                                            <span class="flex h-9 w-9 items-center justify-center rounded-full bg-amber-300/15 font-semibold text-amber-100">
+                                                {{ $page.props.auth.user?.name?.charAt(0) }}
+                                            </span>
+                                            <span class="text-left">
+                                                <span class="block font-semibold">{{ $page.props.auth.user?.name }}</span>
+                                                <span class="block text-xs text-sand-200/50">{{ $page.props.auth.user?.email }}</span>
+                                            </span>
+                                        </button>
+                                    </span>
+                                </template>
+
+                                <template #content>
+                                    <DropdownLink :href="route('profile.edit')">Profile</DropdownLink>
+                                    <DropdownLink :href="route('logout')" method="post" as="button">Log Out</DropdownLink>
+                                </template>
+                            </Dropdown>
+                        </div>
                     </div>
+
                 </header>
 
                 <main class="py-8">
+                    <div
+                        v-if="$page.props.flash.error"
+                        class="mb-6 rounded-[22px] border border-rose-300/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-100"
+                    >
+                        {{ $page.props.flash.error }}
+                    </div>
                     <div
                         v-if="$page.props.flash.status"
                         class="mb-6 rounded-[22px] border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100"

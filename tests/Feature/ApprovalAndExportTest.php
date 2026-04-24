@@ -8,6 +8,7 @@ use App\Models\ApprovalStep;
 use App\Models\EquipmentHeader;
 use App\Models\Site;
 use App\Models\User;
+use Database\Seeders\EnterpriseHealthyDatasetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -18,7 +19,7 @@ class ApprovalAndExportTest extends TestCase
 
     public function test_finance_can_view_executive_dashboard_and_approval_inbox(): void
     {
-        $this->seed();
+        $this->seed(EnterpriseHealthyDatasetSeeder::class);
 
         $user = User::query()->where('email', 'finance@local.test')->firstOrFail();
 
@@ -35,7 +36,7 @@ class ApprovalAndExportTest extends TestCase
 
     public function test_site_admin_override_creates_operation_approval_request(): void
     {
-        $this->seed();
+        $this->seed(EnterpriseHealthyDatasetSeeder::class);
 
         $user = User::query()->where('email', 'siteadmin@local.test')->firstOrFail();
         $site = Site::query()->firstOrFail();
@@ -74,7 +75,7 @@ class ApprovalAndExportTest extends TestCase
 
     public function test_finance_lock_request_creates_multistep_approval(): void
     {
-        $this->seed();
+        $this->seed(EnterpriseHealthyDatasetSeeder::class);
 
         $user = User::query()->where('email', 'finance@local.test')->firstOrFail();
         $site = Site::query()->firstOrFail();
@@ -111,7 +112,7 @@ class ApprovalAndExportTest extends TestCase
 
     public function test_reporting_exports_are_downloadable(): void
     {
-        $this->seed();
+        $this->seed(EnterpriseHealthyDatasetSeeder::class);
 
         $user = User::query()->where('email', 'haikal@local.test')->firstOrFail();
         $site = Site::query()->firstOrFail();

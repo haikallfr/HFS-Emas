@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import CollapsibleSection from '@/Components/CollapsibleSection.vue';
+import HistoryFilterCard from '@/Components/HistoryFilterCard.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 type SiteOption = {
     id: number;
@@ -44,6 +45,11 @@ const props = defineProps<{
     filters: {
         site_id: string;
         period_id: string;
+        history_from: string;
+        history_to: string;
+        history_search: string;
+        history_position_id: string;
+        history_cost_category_id: string;
     };
     summary: {
         draft_periods: number;
@@ -118,6 +124,60 @@ const props = defineProps<{
             note: string | null;
         }>;
     };
+    history: {
+        payroll_lines: Array<{
+            id: number;
+            period_name: string | null;
+            period_end_date: string | null;
+            position: string | null;
+            labor_class: string;
+            actual_headcount: number;
+            line_total: number;
+        }>;
+        overheads: Array<{
+            id: number;
+            period_name: string | null;
+            period_end_date: string | null;
+            category: string | null;
+            pnl_class: string | null;
+            amount: number;
+            note: string | null;
+        }>;
+        taxes: Array<{
+            id: number;
+            period_name: string | null;
+            period_end_date: string | null;
+            tax_name: string;
+            amount: number;
+            note: string | null;
+        }>;
+        depreciations: Array<{
+            id: number;
+            period_name: string | null;
+            period_end_date: string | null;
+            asset_label: string;
+            amount: number;
+            note: string | null;
+        }>;
+        interests: Array<{
+            id: number;
+            period_name: string | null;
+            period_end_date: string | null;
+            facility_name: string;
+            interest_amount: number;
+            installment_amount: number;
+            note: string | null;
+        }>;
+        bonuses: Array<{
+            id: number;
+            period_name: string | null;
+            period_end_date: string | null;
+            bonus_scheme: string | null;
+            basis_value: number;
+            approved_bonus: number;
+            note: string | null;
+        }>;
+    };
     reportSummary: {
         net_profit: number;
         gross_profit: number;
@@ -131,6 +191,11 @@ const props = defineProps<{
 const filterForm = useForm({
     site_id: props.filters.site_id || '',
     period_id: props.filters.period_id || '',
+    history_from: props.filters.history_from || '',
+    history_to: props.filters.history_to || '',
+    history_search: props.filters.history_search || '',
+    history_position_id: props.filters.history_position_id || '',
+    history_cost_category_id: props.filters.history_cost_category_id || '',
 });
 
 const payrollForm = useForm({
@@ -175,6 +240,75 @@ const bonusForm = useForm({
 });
 const defaultSectionKey = 'closing-workflow';
 const activeSectionKey = ref(defaultSectionKey);
+const selectedHistoryPosition = computed(() =>
+    props.positions.find((position) => String(position.id) === filterForm.history_position_id) ?? null,
+);
+const selectedHistoryCostCategory = computed(() =>
+    props.costCategories.find((category) => String(category.id) === filterForm.history_cost_category_id) ?? null,
+);
+
+function containsText(values: Array<string | number | null | undefined>, search: string) {
+    if (!search) {
+        return true;
+    }
+
+    const needle = search.toLowerCase();
+
+    return values.some((value) => String(value ?? '').toLowerCase().includes(needle));
+}
+
+const filteredPayrollHistory = computed(() =>
+    props.history.payroll_lines.filter((item) => {
+        const positionMatches = !filterForm.history_position_id
+            || item.position === selectedHistoryPosition.value?.name;
+
+        return positionMatches
+            && containsText(
+                [item.period_name, item.period_end_date, item.position, item.labor_class, item.actual_headcount, item.line_total],
+                filterForm.history_search,
+            );
+    }),
+);
+
+const filteredOverheadHistory = computed(() =>
+    props.history.overheads.filter((item) => {
+        const categoryMatches = !filterForm.history_cost_category_id
+            || item.category === selectedHistoryCostCategory.value?.name;
+
+        return categoryMatches
+            && containsText(
+                [item.period_name, item.period_end_date, item.category, item.pnl_class, item.amount, item.note],
+                filterForm.history_search,
+            );
+    }),
+);
+
+const filteredTaxHistory = computed(() =>
+    props.history.taxes.filter((item) =>
+        containsText([item.period_name, item.period_end_date, item.tax_name, item.amount, item.note], filterForm.history_search),
+    ),
+);
+
+const filteredDepreciationHistory = computed(() =>
+    props.history.depreciations.filter((item) =>
+        containsText([item.period_name, item.period_end_date, item.asset_label, item.amount, item.note], filterForm.history_search),
+    ),
+);
+
+const filteredInterestHistory = computed(() =>
+    props.history.interests.filter((item) =>
+        containsText(
+            [item.period_name, item.period_end_date, item.facility_name, item.interest_amount, item.installment_amount, item.note],
+            filterForm.history_search,
+        ),
+    ),
+);
+
+const filteredBonusHistory = computed(() =>
+    props.history.bonuses.filter((item) =>
+        containsText([item.period_name, item.period_end_date, item.bonus_scheme, item.basis_value, item.approved_bonus, item.note], filterForm.history_search),
+    ),
+);
 
 function syncActiveSection() {
     if (typeof window === 'undefined') {
@@ -194,6 +328,14 @@ function applyFilters() {
         preserveScroll: true,
         replace: true,
     });
+}
+
+function resetHistoryFilters() {
+    filterForm.history_search = '';
+    filterForm.history_from = props.filters.history_from || '';
+    filterForm.history_to = props.filters.history_to || '';
+    filterForm.history_position_id = '';
+    filterForm.history_cost_category_id = '';
 }
 
 function contextPayload<T extends Record<string, unknown>>(payload: T) {
@@ -281,6 +423,18 @@ function formatCurrency(value: number) {
     }).format(value);
 }
 
+function formatDate(value?: string | null) {
+    if (!value) {
+        return '-';
+    }
+
+    return new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    }).format(new Date(value));
+}
+
 function statusTone(status?: string | null) {
     if (status === 'locked') return 'bg-red-500/15 text-red-100';
     if (status === 'closed') return 'bg-amber-500/15 text-amber-100';
@@ -317,7 +471,7 @@ onBeforeUnmount(() => {
                         <h2 class="text-2xl font-semibold text-white">Pilih site dan periode</h2>
                     </div>
 
-                    <div class="grid gap-3 sm:grid-cols-2 xl:min-w-[560px]">
+                    <div class="grid gap-3 sm:grid-cols-2 xl:min-w-[720px]">
                         <label class="space-y-2">
                             <span class="text-xs uppercase tracking-[0.2em] text-sand-200/55">Site</span>
                             <select v-model="filterForm.site_id" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none">
@@ -378,34 +532,98 @@ onBeforeUnmount(() => {
                     title="Headcount dan gaji final"
                     description="Satu fungsi khusus untuk finalisasi payroll bulanan per periode."
                 >
-                    <div class="grid gap-4 md:grid-cols-2">
-                        <label class="space-y-2">
-                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Jabatan</span>
-                            <select v-model="payrollForm.position_header_id" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none">
-                                <option v-for="position in positions" :key="position.id" :value="String(position.id)">
-                                    {{ position.name }} ({{ position.labor_class }})
-                                </option>
-                            </select>
-                        </label>
-                        <label class="space-y-2">
-                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Headcount Aktual</span>
-                            <input v-model="payrollForm.actual_headcount" type="number" min="0" step="1" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                        </label>
-                        <label class="space-y-2">
-                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Gaji Pokok</span>
-                            <input v-model="payrollForm.actual_basic_salary" type="number" min="0" step="0.01" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                        </label>
-                        <label class="space-y-2">
-                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Tunjangan</span>
-                            <input v-model="payrollForm.actual_allowance" type="number" min="0" step="0.01" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                        </label>
-                        <label class="space-y-2 md:col-span-2">
-                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Adjustment</span>
-                            <input v-model="payrollForm.adjustment_amount" type="number" step="0.01" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                        </label>
-                    </div>
-                    <div class="flex justify-end">
-                        <button type="button" class="chip-link" @click="submitPayroll">Simpan Payroll</button>
+                    <div class="space-y-6">
+                        <div class="rounded-[24px] border border-white/10 bg-black/10 p-5">
+                            <div class="grid gap-4 md:grid-cols-2">
+                                <label class="space-y-2">
+                                    <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Jabatan</span>
+                                    <select v-model="payrollForm.position_header_id" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none">
+                                        <option v-for="position in positions" :key="position.id" :value="String(position.id)">
+                                            {{ position.name }} ({{ position.labor_class }})
+                                        </option>
+                                    </select>
+                                </label>
+                                <label class="space-y-2">
+                                    <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Headcount Aktual</span>
+                                    <input v-model="payrollForm.actual_headcount" type="number" min="0" step="1" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                </label>
+                                <label class="space-y-2">
+                                    <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Gaji Pokok</span>
+                                    <input v-model="payrollForm.actual_basic_salary" type="number" min="0" step="0.01" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                </label>
+                                <label class="space-y-2">
+                                    <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Tunjangan</span>
+                                    <input v-model="payrollForm.actual_allowance" type="number" min="0" step="0.01" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                </label>
+                                <label class="space-y-2 md:col-span-2">
+                                    <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Adjustment</span>
+                                    <input v-model="payrollForm.adjustment_amount" type="number" step="0.01" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                </label>
+                            </div>
+                            <div class="mt-5 flex justify-end">
+                                <button type="button" class="chip-link" @click="submitPayroll">Simpan Payroll</button>
+                            </div>
+                        </div>
+
+                        <HistoryFilterCard
+                            title="Riwayat Payroll"
+                            description="Lihat payroll 1 bulan terakhir, lalu cari cepat berdasarkan periode atau jabatan."
+                            :search="filterForm.history_search"
+                            :from="filterForm.history_from"
+                            :to="filterForm.history_to"
+                            search-placeholder="Cari periode, jabatan, kelas tenaga kerja..."
+                            @update:search="filterForm.history_search = $event"
+                            @update:from="filterForm.history_from = $event"
+                            @update:to="filterForm.history_to = $event"
+                            @reset="resetHistoryFilters"
+                        >
+                            <label class="space-y-2">
+                                <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Filter Jabatan</span>
+                                <select
+                                    v-model="filterForm.history_position_id"
+                                    class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-sm text-white focus:border-amber-300/40 focus:outline-none"
+                                >
+                                    <option value="">Semua jabatan</option>
+                                    <option v-for="position in positions" :key="position.id" :value="String(position.id)">
+                                        {{ position.name }}
+                                    </option>
+                                </select>
+                            </label>
+                        </HistoryFilterCard>
+
+                        <div class="grid gap-4 xl:grid-cols-3">
+                            <div v-if="filteredPayrollHistory.length === 0" class="feature-line xl:col-span-3">
+                                Belum ada riwayat payroll pada rentang ini.
+                            </div>
+
+                            <article
+                                v-for="line in filteredPayrollHistory"
+                                :key="line.id"
+                                class="rounded-[24px] border border-white/10 bg-black/10 p-5"
+                            >
+                                <div class="flex items-start justify-between gap-4">
+                                    <div>
+                                        <div class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Payroll</div>
+                                        <h3 class="mt-2 text-lg font-semibold text-white">{{ line.position || 'Tanpa jabatan' }}</h3>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="rounded-full border border-red-300/25 px-4 py-2 text-xs uppercase tracking-[0.18em] text-red-100"
+                                        @click="destroyRecord('payroll-line', line.id)"
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+
+                                <div class="mt-5 space-y-3 text-sm text-sand-200/72">
+                                    <div class="feature-line justify-between"><span>Periode</span><strong class="text-white">{{ line.period_name }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Tutup Periode</span><strong class="text-white">{{ formatDate(line.period_end_date) }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Headcount</span><strong class="text-white">{{ line.actual_headcount }} orang</strong></div>
+                                    <div class="feature-line justify-between"><span>Kelas Tenaga Kerja</span><strong class="text-white uppercase">{{ line.labor_class }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Total Baris</span><strong class="text-white">{{ formatCurrency(line.line_total) }}</strong></div>
+                                </div>
+                            </article>
+                        </div>
                     </div>
                 </CollapsibleSection>
 
@@ -416,26 +634,92 @@ onBeforeUnmount(() => {
                     title="Camp, logistik, kantor, keamanan, dan lain-lain"
                     description="Biaya overhead dipisah dari payroll agar form lebih ringan dan fokus."
                 >
-                    <div class="grid gap-4 md:grid-cols-2">
-                        <label class="space-y-2">
-                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Kategori</span>
-                            <select v-model="overheadForm.cost_category_id" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none">
-                                <option v-for="category in costCategories" :key="category.id" :value="String(category.id)">
-                                    {{ category.name }} ({{ category.pnl_class }})
-                                </option>
-                            </select>
-                        </label>
-                        <label class="space-y-2">
-                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Nilai</span>
-                            <input v-model="overheadForm.amount" type="number" min="0" step="0.01" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                        </label>
-                        <label class="space-y-2 md:col-span-2">
-                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Catatan</span>
-                            <textarea v-model="overheadForm.note" rows="3" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                        </label>
-                    </div>
-                    <div class="flex justify-end">
-                        <button type="button" class="chip-link" @click="submitOverhead">Simpan Overhead</button>
+                    <div class="space-y-6">
+                        <div class="rounded-[24px] border border-white/10 bg-black/10 p-5">
+                            <div class="grid gap-4 md:grid-cols-2">
+                                <label class="space-y-2">
+                                    <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Kategori</span>
+                                    <select v-model="overheadForm.cost_category_id" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none">
+                                        <option v-for="category in costCategories" :key="category.id" :value="String(category.id)">
+                                            {{ category.name }} ({{ category.pnl_class }})
+                                        </option>
+                                    </select>
+                                </label>
+                                <label class="space-y-2">
+                                    <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Nilai</span>
+                                    <input v-model="overheadForm.amount" type="number" min="0" step="0.01" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                </label>
+                                <label class="space-y-2 md:col-span-2">
+                                    <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Catatan</span>
+                                    <textarea v-model="overheadForm.note" rows="3" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                </label>
+                            </div>
+                            <div class="mt-5 flex justify-end">
+                                <button type="button" class="chip-link" @click="submitOverhead">Simpan Overhead</button>
+                            </div>
+                        </div>
+
+                        <HistoryFilterCard
+                            title="Riwayat Overhead"
+                            description="Saring cepat overhead bulanan berdasarkan kata kunci, tanggal, dan kategori biaya."
+                            :search="filterForm.history_search"
+                            :from="filterForm.history_from"
+                            :to="filterForm.history_to"
+                            search-placeholder="Cari kategori, kelas P&L, atau catatan..."
+                            @update:search="filterForm.history_search = $event"
+                            @update:from="filterForm.history_from = $event"
+                            @update:to="filterForm.history_to = $event"
+                            @reset="resetHistoryFilters"
+                        >
+                            <label class="space-y-2">
+                                <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Filter Kategori</span>
+                                <select
+                                    v-model="filterForm.history_cost_category_id"
+                                    class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-sm text-white focus:border-amber-300/40 focus:outline-none"
+                                >
+                                    <option value="">Semua kategori</option>
+                                    <option v-for="category in costCategories" :key="category.id" :value="String(category.id)">
+                                        {{ category.name }}
+                                    </option>
+                                </select>
+                            </label>
+                        </HistoryFilterCard>
+
+                        <div class="grid gap-4 xl:grid-cols-3">
+                            <div v-if="filteredOverheadHistory.length === 0" class="feature-line xl:col-span-3">
+                                Belum ada riwayat overhead pada rentang ini.
+                            </div>
+
+                            <article
+                                v-for="entry in filteredOverheadHistory"
+                                :key="entry.id"
+                                class="rounded-[24px] border border-white/10 bg-black/10 p-5"
+                            >
+                                <div class="flex items-start justify-between gap-4">
+                                    <div>
+                                        <div class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Overhead</div>
+                                        <h3 class="mt-2 text-lg font-semibold text-white">{{ entry.category || 'Tanpa kategori' }}</h3>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="rounded-full border border-red-300/25 px-4 py-2 text-xs uppercase tracking-[0.18em] text-red-100"
+                                        @click="destroyRecord('overhead', entry.id)"
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+
+                                <div class="mt-5 space-y-3 text-sm text-sand-200/72">
+                                    <div class="feature-line justify-between"><span>Periode</span><strong class="text-white">{{ entry.period_name }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Tutup Periode</span><strong class="text-white">{{ formatDate(entry.period_end_date) }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Kelas P&L</span><strong class="text-white uppercase">{{ entry.pnl_class || '-' }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Nilai</span><strong class="text-white">{{ formatCurrency(entry.amount) }}</strong></div>
+                                    <p v-if="entry.note" class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 leading-6 text-sand-200/70">
+                                        {{ entry.note }}
+                                    </p>
+                                </div>
+                            </article>
+                        </div>
                     </div>
                 </CollapsibleSection>
 
@@ -446,41 +730,122 @@ onBeforeUnmount(() => {
                     title="Kewajiban dan beban non-kas"
                     description="Pajak dan depresiasi digabung sebagai satu fungsi penyesuaian closing yang saling berkaitan."
                 >
-                    <div class="grid gap-6 lg:grid-cols-2">
+                    <div class="space-y-6">
                         <div class="rounded-[24px] border border-white/10 bg-black/10 p-5">
-                            <div class="mb-5">
-                                <div class="eyebrow">Pajak</div>
-                                <h3 class="mt-2 text-xl font-semibold text-white">Kewajiban bulanan</h3>
-                            </div>
-                            <div class="grid gap-4">
-                                <label class="space-y-2">
-                                    <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Nama pajak</span>
-                                    <input v-model="taxForm.tax_name" type="text" placeholder="Nama pajak" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                                </label>
-                                <label class="space-y-2">
-                                    <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Nilai pajak</span>
-                                    <input v-model="taxForm.amount" type="number" min="0" step="0.01" placeholder="Nilai pajak" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                                </label>
-                                <textarea v-model="taxForm.note" rows="3" placeholder="Catatan" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                            </div>
-                            <div class="mt-4 flex justify-end">
-                                <button type="button" class="chip-link" @click="submitTax">Simpan Pajak</button>
+                            <div class="grid gap-6 lg:grid-cols-2">
+                                <div class="rounded-[24px] border border-white/10 bg-black/10 p-5">
+                                    <div class="mb-5">
+                                        <div class="eyebrow">Pajak</div>
+                                        <h3 class="mt-2 text-xl font-semibold text-white">Kewajiban bulanan</h3>
+                                    </div>
+                                    <div class="grid gap-4">
+                                        <label class="space-y-2">
+                                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Nama pajak</span>
+                                            <input v-model="taxForm.tax_name" type="text" placeholder="Nama pajak" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                        </label>
+                                        <label class="space-y-2">
+                                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Nilai pajak</span>
+                                            <input v-model="taxForm.amount" type="number" min="0" step="0.01" placeholder="Nilai pajak" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                        </label>
+                                        <textarea v-model="taxForm.note" rows="3" placeholder="Catatan" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                    </div>
+                                    <div class="mt-4 flex justify-end">
+                                        <button type="button" class="chip-link" @click="submitTax">Simpan Pajak</button>
+                                    </div>
+                                </div>
+
+                                <div class="rounded-[24px] border border-white/10 bg-black/10 p-5">
+                                    <div class="mb-5">
+                                        <div class="eyebrow">Depresiasi</div>
+                                        <h3 class="mt-2 text-xl font-semibold text-white">Beban aset</h3>
+                                    </div>
+                                    <div class="grid gap-4">
+                                        <input v-model="depreciationForm.asset_label" type="text" placeholder="Nama aset" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                        <input v-model="depreciationForm.amount" type="number" min="0" step="0.01" placeholder="Nilai depresiasi" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                        <textarea v-model="depreciationForm.note" rows="3" placeholder="Catatan" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                    </div>
+                                    <div class="mt-4 flex justify-end">
+                                        <button type="button" class="chip-link" @click="submitDepreciation">Simpan Depresiasi</button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="rounded-[24px] border border-white/10 bg-black/10 p-5">
-                            <div class="mb-5">
-                                <div class="eyebrow">Depresiasi</div>
-                                <h3 class="mt-2 text-xl font-semibold text-white">Beban aset</h3>
+                        <HistoryFilterCard
+                            title="Riwayat Pajak & Depresiasi"
+                            description="Gunakan rentang tanggal dan kata kunci untuk melihat penyesuaian non-kas dalam 1 bulan terakhir."
+                            :search="filterForm.history_search"
+                            :from="filterForm.history_from"
+                            :to="filterForm.history_to"
+                            search-placeholder="Cari pajak, aset, periode, atau catatan..."
+                            @update:search="filterForm.history_search = $event"
+                            @update:from="filterForm.history_from = $event"
+                            @update:to="filterForm.history_to = $event"
+                            @reset="resetHistoryFilters"
+                        />
+
+                        <div class="grid gap-4 xl:grid-cols-3">
+                            <div v-if="filteredTaxHistory.length === 0 && filteredDepreciationHistory.length === 0" class="feature-line xl:col-span-3">
+                                Belum ada riwayat pajak atau depresiasi pada rentang ini.
                             </div>
-                            <div class="grid gap-4">
-                                <input v-model="depreciationForm.asset_label" type="text" placeholder="Nama aset" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                                <input v-model="depreciationForm.amount" type="number" min="0" step="0.01" placeholder="Nilai depresiasi" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                                <textarea v-model="depreciationForm.note" rows="3" placeholder="Catatan" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                            </div>
-                            <div class="mt-4 flex justify-end">
-                                <button type="button" class="chip-link" @click="submitDepreciation">Simpan Depresiasi</button>
-                            </div>
+
+                            <article
+                                v-for="entry in filteredTaxHistory"
+                                :key="`tax-history-${entry.id}`"
+                                class="rounded-[24px] border border-white/10 bg-black/10 p-5"
+                            >
+                                <div class="flex items-start justify-between gap-4">
+                                    <div>
+                                        <div class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Pajak</div>
+                                        <h3 class="mt-2 text-lg font-semibold text-white">{{ entry.tax_name }}</h3>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="rounded-full border border-red-300/25 px-4 py-2 text-xs uppercase tracking-[0.18em] text-red-100"
+                                        @click="destroyRecord('tax', entry.id)"
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+
+                                <div class="mt-5 space-y-3 text-sm text-sand-200/72">
+                                    <div class="feature-line justify-between"><span>Periode</span><strong class="text-white">{{ entry.period_name }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Tutup Periode</span><strong class="text-white">{{ formatDate(entry.period_end_date) }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Nilai</span><strong class="text-white">{{ formatCurrency(entry.amount) }}</strong></div>
+                                    <p v-if="entry.note" class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 leading-6 text-sand-200/70">
+                                        {{ entry.note }}
+                                    </p>
+                                </div>
+                            </article>
+
+                            <article
+                                v-for="entry in filteredDepreciationHistory"
+                                :key="`depreciation-history-${entry.id}`"
+                                class="rounded-[24px] border border-white/10 bg-black/10 p-5"
+                            >
+                                <div class="flex items-start justify-between gap-4">
+                                    <div>
+                                        <div class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Depresiasi</div>
+                                        <h3 class="mt-2 text-lg font-semibold text-white">{{ entry.asset_label }}</h3>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="rounded-full border border-red-300/25 px-4 py-2 text-xs uppercase tracking-[0.18em] text-red-100"
+                                        @click="destroyRecord('depreciation', entry.id)"
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+
+                                <div class="mt-5 space-y-3 text-sm text-sand-200/72">
+                                    <div class="feature-line justify-between"><span>Periode</span><strong class="text-white">{{ entry.period_name }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Tutup Periode</span><strong class="text-white">{{ formatDate(entry.period_end_date) }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Nilai</span><strong class="text-white">{{ formatCurrency(entry.amount) }}</strong></div>
+                                    <p v-if="entry.note" class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 leading-6 text-sand-200/70">
+                                        {{ entry.note }}
+                                    </p>
+                                </div>
+                            </article>
                         </div>
                     </div>
                 </CollapsibleSection>
@@ -492,49 +857,132 @@ onBeforeUnmount(() => {
                     title="Penyesuaian pendanaan dan bonus"
                     description="Dikelompokkan dalam satu blok karena sama-sama bagian akhir dari finalisasi periode."
                 >
-                    <div class="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
+                    <div class="space-y-6">
                         <div class="rounded-[24px] border border-white/10 bg-black/10 p-5">
-                            <div class="mb-5">
-                                <div class="eyebrow">Bunga & Cicilan</div>
-                                <h3 class="mt-2 text-2xl font-semibold text-white">Kewajiban pinjaman</h3>
-                            </div>
-                            <div class="grid gap-4">
-                            <input v-model="interestForm.facility_name" type="text" placeholder="Nama fasilitas pinjaman" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                            <div class="grid gap-4 md:grid-cols-2">
-                                <input v-model="interestForm.interest_amount" type="number" min="0" step="0.01" placeholder="Bunga" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                                <input v-model="interestForm.installment_amount" type="number" min="0" step="0.01" placeholder="Cicilan pokok" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                            </div>
-                            <textarea v-model="interestForm.note" rows="3" placeholder="Catatan" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                        </div>
-                            <div class="mt-4 flex justify-end">
-                                <button type="button" class="chip-link" @click="submitInterest">Simpan Bunga & Cicilan</button>
+                            <div class="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
+                                <div class="rounded-[24px] border border-white/10 bg-black/10 p-5">
+                                    <div class="mb-5">
+                                        <div class="eyebrow">Bunga & Cicilan</div>
+                                        <h3 class="mt-2 text-2xl font-semibold text-white">Kewajiban pinjaman</h3>
+                                    </div>
+                                    <div class="grid gap-4">
+                                        <input v-model="interestForm.facility_name" type="text" placeholder="Nama fasilitas pinjaman" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                        <div class="grid gap-4 md:grid-cols-2">
+                                            <input v-model="interestForm.interest_amount" type="number" min="0" step="0.01" placeholder="Bunga" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                            <input v-model="interestForm.installment_amount" type="number" min="0" step="0.01" placeholder="Cicilan pokok" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                        </div>
+                                        <textarea v-model="interestForm.note" rows="3" placeholder="Catatan" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                    </div>
+                                    <div class="mt-4 flex justify-end">
+                                        <button type="button" class="chip-link" @click="submitInterest">Simpan Bunga & Cicilan</button>
+                                    </div>
+                                </div>
+
+                                <div class="rounded-[24px] border border-white/10 bg-black/10 p-5">
+                                    <div class="mb-5">
+                                        <div class="eyebrow">Bonus</div>
+                                        <h3 class="mt-2 text-2xl font-semibold text-white">Finalisasi bonus periode</h3>
+                                    </div>
+                                    <div class="grid gap-4">
+                                        <label class="space-y-2">
+                                            <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Skema Bonus</span>
+                                            <select v-model="bonusForm.bonus_scheme_header_id" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none">
+                                                <option v-for="scheme in bonusSchemes" :key="scheme.id" :value="String(scheme.id)">
+                                                    {{ scheme.name }} ({{ scheme.basis_type }})
+                                                </option>
+                                            </select>
+                                        </label>
+                                        <input v-model="bonusForm.basis_value" type="number" min="0" step="0.0001" placeholder="Basis value" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                        <div class="grid gap-4 md:grid-cols-2">
+                                            <input v-model="bonusForm.adjusted_bonus" type="number" min="0" step="0.01" placeholder="Adjusted bonus" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                            <input v-model="bonusForm.approved_bonus" type="number" min="0" step="0.01" placeholder="Approved bonus" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                        </div>
+                                        <textarea v-model="bonusForm.note" rows="3" placeholder="Catatan" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
+                                    </div>
+                                    <div class="mt-4 flex justify-end">
+                                        <button type="button" class="chip-link" @click="submitBonus">Simpan Bonus</button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="rounded-[24px] border border-white/10 bg-black/10 p-5">
-                            <div class="mb-5">
-                                <div class="eyebrow">Bonus</div>
-                                <h3 class="mt-2 text-2xl font-semibold text-white">Finalisasi bonus periode</h3>
+                        <HistoryFilterCard
+                            title="Riwayat Bunga, Cicilan & Bonus"
+                            description="Pantau penyesuaian pendanaan dan bonus 1 bulan terakhir dalam satu grid yang mudah dibaca."
+                            :search="filterForm.history_search"
+                            :from="filterForm.history_from"
+                            :to="filterForm.history_to"
+                            search-placeholder="Cari fasilitas pinjaman, bonus, periode, atau catatan..."
+                            @update:search="filterForm.history_search = $event"
+                            @update:from="filterForm.history_from = $event"
+                            @update:to="filterForm.history_to = $event"
+                            @reset="resetHistoryFilters"
+                        />
+
+                        <div class="grid gap-4 xl:grid-cols-3">
+                            <div v-if="filteredInterestHistory.length === 0 && filteredBonusHistory.length === 0" class="feature-line xl:col-span-3">
+                                Belum ada riwayat bunga, cicilan, atau bonus pada rentang ini.
                             </div>
-                            <div class="grid gap-4">
-                            <label class="space-y-2">
-                                <span class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Skema Bonus</span>
-                                <select v-model="bonusForm.bonus_scheme_header_id" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none">
-                                    <option v-for="scheme in bonusSchemes" :key="scheme.id" :value="String(scheme.id)">
-                                        {{ scheme.name }} ({{ scheme.basis_type }})
-                                    </option>
-                                </select>
-                            </label>
-                            <input v-model="bonusForm.basis_value" type="number" min="0" step="0.0001" placeholder="Basis value" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                            <div class="grid gap-4 md:grid-cols-2">
-                                <input v-model="bonusForm.adjusted_bonus" type="number" min="0" step="0.01" placeholder="Adjusted bonus" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                                <input v-model="bonusForm.approved_bonus" type="number" min="0" step="0.01" placeholder="Approved bonus" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                            </div>
-                            <textarea v-model="bonusForm.note" rows="3" placeholder="Catatan" class="w-full rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none" />
-                        </div>
-                            <div class="mt-4 flex justify-end">
-                                <button type="button" class="chip-link" @click="submitBonus">Simpan Bonus</button>
-                            </div>
+
+                            <article
+                                v-for="entry in filteredInterestHistory"
+                                :key="`interest-history-${entry.id}`"
+                                class="rounded-[24px] border border-white/10 bg-black/10 p-5"
+                            >
+                                <div class="flex items-start justify-between gap-4">
+                                    <div>
+                                        <div class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Bunga & Cicilan</div>
+                                        <h3 class="mt-2 text-lg font-semibold text-white">{{ entry.facility_name }}</h3>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="rounded-full border border-red-300/25 px-4 py-2 text-xs uppercase tracking-[0.18em] text-red-100"
+                                        @click="destroyRecord('interest', entry.id)"
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+
+                                <div class="mt-5 space-y-3 text-sm text-sand-200/72">
+                                    <div class="feature-line justify-between"><span>Periode</span><strong class="text-white">{{ entry.period_name }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Tutup Periode</span><strong class="text-white">{{ formatDate(entry.period_end_date) }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Bunga</span><strong class="text-white">{{ formatCurrency(entry.interest_amount) }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Cicilan</span><strong class="text-white">{{ formatCurrency(entry.installment_amount) }}</strong></div>
+                                    <p v-if="entry.note" class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 leading-6 text-sand-200/70">
+                                        {{ entry.note }}
+                                    </p>
+                                </div>
+                            </article>
+
+                            <article
+                                v-for="entry in filteredBonusHistory"
+                                :key="`bonus-history-${entry.id}`"
+                                class="rounded-[24px] border border-white/10 bg-black/10 p-5"
+                            >
+                                <div class="flex items-start justify-between gap-4">
+                                    <div>
+                                        <div class="text-xs uppercase tracking-[0.18em] text-sand-200/55">Bonus</div>
+                                        <h3 class="mt-2 text-lg font-semibold text-white">{{ entry.bonus_scheme || 'Skema bonus' }}</h3>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="rounded-full border border-red-300/25 px-4 py-2 text-xs uppercase tracking-[0.18em] text-red-100"
+                                        @click="destroyRecord('bonus', entry.id)"
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+
+                                <div class="mt-5 space-y-3 text-sm text-sand-200/72">
+                                    <div class="feature-line justify-between"><span>Periode</span><strong class="text-white">{{ entry.period_name }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Tutup Periode</span><strong class="text-white">{{ formatDate(entry.period_end_date) }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Basis Value</span><strong class="text-white">{{ entry.basis_value }}</strong></div>
+                                    <div class="feature-line justify-between"><span>Approved Bonus</span><strong class="text-white">{{ formatCurrency(entry.approved_bonus) }}</strong></div>
+                                    <p v-if="entry.note" class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 leading-6 text-sand-200/70">
+                                        {{ entry.note }}
+                                    </p>
+                                </div>
+                            </article>
                         </div>
                     </div>
                 </CollapsibleSection>

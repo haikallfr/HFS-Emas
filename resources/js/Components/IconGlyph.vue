@@ -35,6 +35,12 @@ withDefaults(
     <svg v-else-if="name === 'folder'" :class="iconClass" viewBox="0 0 24 24" fill="none" stroke="currentColor">
         <path d="M3 7.5h6l2 2H21V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.5Z" stroke-width="1.6" stroke-linejoin="round" />
     </svg>
+    <svg v-else-if="name === 'chevrons-left'" :class="iconClass" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <path d="m14.5 7-5 5 5 5M20 7l-5 5 5 5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+    <svg v-else-if="name === 'chevrons-right'" :class="iconClass" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <path d="m9.5 7 5 5-5 5M4 7l5 5-5 5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
     <svg v-else :class="iconClass" viewBox="0 0 24 24" fill="none" stroke="currentColor">
         <path d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5Z" stroke-width="1.6" />
         <path d="M19.4 15a1 1 0 0 0 .2 1.1l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.1-.2 1 1 0 0 0-.6.9V20a2 2 0 1 1-4 0v-.1a1 1 0 0 0-.6-.9 1 1 0 0 0-1.1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0 .2-1.1 1 1 0 0 0-.9-.6H4a2 2 0 1 1 0-4h.1a1 1 0 0 0 .9-.6 1 1 0 0 0-.2-1.1l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.1.2 1 1 0 0 0 .6-.9V4a2 2 0 1 1 4 0v.1a1 1 0 0 0 .6.9 1 1 0 0 0 1.1-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0-.2 1.1 1 1 0 0 0 .9.6h.1a2 2 0 1 1 0 4h-.1a1 1 0 0 0-.9.6Z" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />

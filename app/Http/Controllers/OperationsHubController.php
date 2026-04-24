@@ -44,17 +44,45 @@ class OperationsHubController extends Controller
             ?? $sites->first();
         $operationDate = $request->string('operation_date')->toString()
             ?: now(config('app.timezone'))->toDateString();
+        $historyAnchor = Carbon::parse($operationDate, config('app.timezone'));
+        $historyFrom = $request->string('history_from')->toString()
+            ?: $historyAnchor->copy()->subMonth()->toDateString();
+        $historyTo = $request->string('history_to')->toString()
+            ?: $historyAnchor->toDateString();
+        $historySearch = $request->string('history_search')->toString();
+        $historyEquipmentId = $request->string('history_equipment_id')->toString();
+        $historyCategoryId = $request->string('history_category_id')->toString();
         $selectedPeriod = $selectedSite
             ? $this->metrics->resolveOpenPeriodForDate($selectedSite, $operationDate)
             : null;
         $header = $selectedSite
             ? $this->loadHeader($selectedSite->id, $operationDate)
             : null;
+        $historyHeaders = $selectedSite
+            ? DailyOperationHeader::query()
+                ->with([
+                    'productionEntry.goldPriceReferenceVersion',
+                    'equipmentUsages.equipment',
+                    'fuelEntries',
+                    'expenseEntries.costCategory',
+                    'maintenanceEvents.equipment',
+                    'sparepartEvents.equipment',
+                ])
+                ->where('site_id', $selectedSite->id)
+                ->whereBetween('operation_date', [$historyFrom, $historyTo])
+                ->orderByDesc('operation_date')
+                ->get()
+            : collect();
 
         return Inertia::render('Admin/OperationsHub', [
             'filters' => [
                 'site_id' => $selectedSite ? (string) $selectedSite->id : '',
                 'operation_date' => $operationDate,
+                'history_from' => $historyFrom,
+                'history_to' => $historyTo,
+                'history_search' => $historySearch,
+                'history_equipment_id' => $historyEquipmentId,
+                'history_category_id' => $historyCategoryId,
             ],
             'summary' => [
                 ...$this->metrics->buildDaySummary($header),
@@ -170,6 +198,83 @@ class OperationsHubController extends Controller
                         'note' => $event->note,
                     ])->values()
                     : [],
+            ],
+            'history' => [
+                'production' => $historyHeaders
+                    ->filter(fn (DailyOperationHeader $item): bool => $item->productionEntry !== null)
+                    ->map(function (DailyOperationHeader $item): array {
+                        $production = $item->productionEntry;
+
+                        return [
+                            'id' => $production->id,
+                            'operation_date' => $item->operation_date->toDateString(),
+                            'production_grams' => (float) $production->production_grams,
+                            'production_loss_grams' => (float) $production->production_loss_grams,
+                            'pricing_source' => $production->pricing_source,
+                            'price_used' => $production->gold_price_override !== null
+                                ? (float) $production->gold_price_override
+                                : (float) ($production->goldPriceReferenceVersion?->price ?? 0),
+                            'revenue' => (float) ($this->metrics->buildDaySummary($item)['revenue'] ?? 0),
+                            'note' => $production->note,
+                        ];
+                    })
+                    ->values(),
+                'equipment' => $historyHeaders
+                    ->flatMap(function (DailyOperationHeader $item) {
+                        return $item->equipmentUsages->map(function (DailyEquipmentUsageEntry $usage) use ($item): array {
+                            $fuel = $item->fuelEntries->firstWhere('equipment_header_id', $usage->equipment_header_id);
+
+                            return [
+                                'id' => $usage->id,
+                                'operation_date' => $item->operation_date->toDateString(),
+                                'equipment_name' => $usage->equipment?->name,
+                                'equipment_code' => $usage->equipment?->code,
+                                'working_hours' => (float) $usage->working_hours,
+                                'downtime_hours' => (float) $usage->downtime_hours,
+                                'fuel_final' => $fuel?->final_liters_used !== null ? (float) $fuel->final_liters_used : 0,
+                                'fuel_price' => $fuel?->final_price_used !== null ? (float) $fuel->final_price_used : 0,
+                                'source_type' => $fuel?->source_type,
+                                'override_reason' => $fuel?->override_reason,
+                                'note' => $usage->note,
+                            ];
+                        });
+                    })
+                    ->values(),
+                'expenses' => $historyHeaders
+                    ->flatMap(fn (DailyOperationHeader $item) => $item->expenseEntries->map(fn (DailyExpenseEntry $expense): array => [
+                        'id' => $expense->id,
+                        'operation_date' => $item->operation_date->toDateString(),
+                        'category' => $expense->costCategory?->name,
+                        'pnl_class' => $expense->costCategory?->pnl_class,
+                        'amount' => (float) $expense->amount,
+                        'description' => $expense->description,
+                        'vendor_label' => $expense->vendor_label,
+                        'note' => $expense->note,
+                    ]))
+                    ->values(),
+                'maintenance' => $historyHeaders
+                    ->flatMap(fn (DailyOperationHeader $item) => $item->maintenanceEvents->map(fn (MaintenanceEvent $event): array => [
+                        'id' => $event->id,
+                        'operation_date' => $item->operation_date->toDateString(),
+                        'equipment_name' => $event->equipment?->name,
+                        'amount_actual' => $event->amount_actual !== null ? (float) $event->amount_actual : null,
+                        'description' => $event->description,
+                        'vendor_label' => $event->vendor_label,
+                        'note' => $event->note,
+                    ]))
+                    ->values(),
+                'spareparts' => $historyHeaders
+                    ->flatMap(fn (DailyOperationHeader $item) => $item->sparepartEvents->map(fn (SparepartEvent $event): array => [
+                        'id' => $event->id,
+                        'operation_date' => $item->operation_date->toDateString(),
+                        'equipment_name' => $event->equipment?->name,
+                        'part_name' => $event->part_name,
+                        'quantity' => $event->quantity !== null ? (float) $event->quantity : null,
+                        'amount_actual' => $event->amount_actual !== null ? (float) $event->amount_actual : null,
+                        'vendor_label' => $event->vendor_label,
+                        'note' => $event->note,
+                    ]))
+                    ->values(),
             ],
             'checkpoints' => [
                 'Form harian hanya berisi data sumber yang berubah.',

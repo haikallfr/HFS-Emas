@@ -51,6 +51,14 @@ class ClosingHubController extends Controller
             : collect();
         $selectedPeriod = $periods->firstWhere('id', (int) $request->integer('period_id'))
             ?? $periods->first();
+        $historyAnchor = $selectedPeriod?->end_date?->copy() ?? now(config('app.timezone'));
+        $historyFrom = $request->string('history_from')->toString()
+            ?: $historyAnchor->copy()->subMonth()->toDateString();
+        $historyTo = $request->string('history_to')->toString()
+            ?: $historyAnchor->toDateString();
+        $historySearch = $request->string('history_search')->toString();
+        $historyPositionId = $request->string('history_position_id')->toString();
+        $historyCostCategoryId = $request->string('history_cost_category_id')->toString();
         $payrollRun = $selectedPeriod
             ? MonthlyPayrollRun::query()
                 ->with(['lines.position'])
@@ -64,6 +72,11 @@ class ClosingHubController extends Controller
             'filters' => [
                 'site_id' => $selectedSite ? (string) $selectedSite->id : '',
                 'period_id' => $selectedPeriod ? (string) $selectedPeriod->id : '',
+                'history_from' => $historyFrom,
+                'history_to' => $historyTo,
+                'history_search' => $historySearch,
+                'history_position_id' => $historyPositionId,
+                'history_cost_category_id' => $historyCostCategoryId,
             ],
             'summary' => [
                 'draft_periods' => AccountingPeriod::query()->where('status', 'draft')->count(),
@@ -231,6 +244,118 @@ class ClosingHubController extends Controller
                             'approved_bonus' => (float) $entry->approved_bonus,
                             'note' => $entry->note,
                         ])->values()
+                    : [],
+            ],
+            'history' => [
+                'payroll_lines' => $selectedSite
+                    ? MonthlyPayrollLine::query()
+                        ->with(['position', 'payrollRun.period'])
+                        ->whereHas('payrollRun', function ($query) use ($selectedSite, $historyFrom, $historyTo): void {
+                            $query->where('site_id', $selectedSite->id)
+                                ->whereHas('period', function ($periodQuery) use ($historyFrom, $historyTo): void {
+                                    $periodQuery->whereBetween('end_date', [$historyFrom, $historyTo]);
+                                });
+                        })
+                        ->latest('id')
+                        ->get()
+                        ->map(fn (MonthlyPayrollLine $line): array => [
+                            'id' => $line->id,
+                            'period_name' => $line->payrollRun?->period?->name,
+                            'period_end_date' => $line->payrollRun?->period?->end_date?->toDateString(),
+                            'position' => $line->position?->name,
+                            'labor_class' => $line->labor_class,
+                            'actual_headcount' => $line->actual_headcount,
+                            'line_total' => round($this->payrollLineTotal($line), 2),
+                        ])
+                        ->values()
+                    : [],
+                'overheads' => $selectedSite
+                    ? MonthlyOverheadEntry::query()
+                        ->with(['period', 'costCategory'])
+                        ->where('site_id', $selectedSite->id)
+                        ->whereHas('period', fn ($query) => $query->whereBetween('end_date', [$historyFrom, $historyTo]))
+                        ->latest('id')
+                        ->get()
+                        ->map(fn (MonthlyOverheadEntry $entry): array => [
+                            'id' => $entry->id,
+                            'period_name' => $entry->period?->name,
+                            'period_end_date' => $entry->period?->end_date?->toDateString(),
+                            'category' => $entry->costCategory?->name,
+                            'pnl_class' => $entry->costCategory?->pnl_class,
+                            'amount' => (float) $entry->amount,
+                            'note' => $entry->note,
+                        ])
+                        ->values()
+                    : [],
+                'taxes' => $selectedSite
+                    ? MonthlyTaxEntry::query()
+                        ->with('period')
+                        ->where('site_id', $selectedSite->id)
+                        ->whereHas('period', fn ($query) => $query->whereBetween('end_date', [$historyFrom, $historyTo]))
+                        ->latest('id')
+                        ->get()
+                        ->map(fn (MonthlyTaxEntry $entry): array => [
+                            'id' => $entry->id,
+                            'period_name' => $entry->period?->name,
+                            'period_end_date' => $entry->period?->end_date?->toDateString(),
+                            'tax_name' => $entry->tax_name,
+                            'amount' => (float) $entry->amount,
+                            'note' => $entry->note,
+                        ])
+                        ->values()
+                    : [],
+                'depreciations' => $selectedSite
+                    ? MonthlyDepreciationEntry::query()
+                        ->with('period')
+                        ->where('site_id', $selectedSite->id)
+                        ->whereHas('period', fn ($query) => $query->whereBetween('end_date', [$historyFrom, $historyTo]))
+                        ->latest('id')
+                        ->get()
+                        ->map(fn (MonthlyDepreciationEntry $entry): array => [
+                            'id' => $entry->id,
+                            'period_name' => $entry->period?->name,
+                            'period_end_date' => $entry->period?->end_date?->toDateString(),
+                            'asset_label' => $entry->asset_label,
+                            'amount' => (float) $entry->amount,
+                            'note' => $entry->note,
+                        ])
+                        ->values()
+                    : [],
+                'interests' => $selectedSite
+                    ? MonthlyInterestEntry::query()
+                        ->with('period')
+                        ->where('site_id', $selectedSite->id)
+                        ->whereHas('period', fn ($query) => $query->whereBetween('end_date', [$historyFrom, $historyTo]))
+                        ->latest('id')
+                        ->get()
+                        ->map(fn (MonthlyInterestEntry $entry): array => [
+                            'id' => $entry->id,
+                            'period_name' => $entry->period?->name,
+                            'period_end_date' => $entry->period?->end_date?->toDateString(),
+                            'facility_name' => $entry->facility_name,
+                            'interest_amount' => (float) $entry->interest_amount,
+                            'installment_amount' => (float) $entry->installment_amount,
+                            'note' => $entry->note,
+                        ])
+                        ->values()
+                    : [],
+                'bonuses' => $selectedSite
+                    ? MonthlyBonusEntry::query()
+                        ->with(['period', 'bonusScheme'])
+                        ->where('site_id', $selectedSite->id)
+                        ->whereHas('period', fn ($query) => $query->whereBetween('end_date', [$historyFrom, $historyTo]))
+                        ->latest('id')
+                        ->get()
+                        ->map(fn (MonthlyBonusEntry $entry): array => [
+                            'id' => $entry->id,
+                            'period_name' => $entry->period?->name,
+                            'period_end_date' => $entry->period?->end_date?->toDateString(),
+                            'bonus_scheme' => $entry->bonusScheme?->name,
+                            'basis_value' => (float) $entry->basis_value,
+                            'approved_bonus' => (float) ($entry->approved_bonus ?: $entry->adjusted_bonus ?: $entry->calculated_bonus),
+                            'note' => $entry->note,
+                        ])
+                        ->values()
                     : [],
             ],
             'reportSummary' => $report['summary'],

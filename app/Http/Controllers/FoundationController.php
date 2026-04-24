@@ -15,6 +15,7 @@ use App\Models\TargetParameterHeader;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -491,6 +492,42 @@ class FoundationController extends Controller
         return back()->with('status', 'Target dan parameter berhasil disimpan.');
     }
 
+    public function destroy(Request $request, string $resource, int $record): RedirectResponse
+    {
+        [$label, $modelClass] = $this->resolveDestroyTarget($resource);
+
+        /** @var \Illuminate\Database\Eloquent\Model $model */
+        $model = $modelClass::query()->findOrFail($record);
+
+        if ($message = $this->foundationDeleteBlockReason($resource, $model)) {
+            return back()->with('error', $message);
+        }
+
+        try {
+            DB::transaction(function () use ($request, $resource, $label, $model): void {
+                $snapshot = $model->toArray();
+
+                AuditLog::record(
+                    action: "foundation.{$resource}_deleted",
+                    description: "{$label} dihapus dari master data.",
+                    user: $request->user(),
+                    request: $request,
+                    subject: $model,
+                    metadata: [
+                        'resource' => $resource,
+                        'snapshot' => $snapshot,
+                    ],
+                );
+
+                $model->delete();
+            });
+        } catch (QueryException) {
+            return back()->with('error', "{$label} tidak bisa dihapus karena masih dipakai data lain. Nonaktifkan atau rapikan dependensinya lebih dulu.");
+        }
+
+        return back()->with('status', "{$label} berhasil dihapus.");
+    }
+
     private function upsertVersion(HasMany $relation, array $attributes): Model
     {
         $effectiveFrom = Carbon::parse($attributes['effective_from'])->startOfDay();
@@ -523,5 +560,183 @@ class FoundationController extends Controller
         }
 
         return $relation->create($attributes + ['is_current' => true]);
+    }
+
+    private function resolveDestroyTarget(string $resource): array
+    {
+        return match ($resource) {
+            'company' => ['Perusahaan', Company::class],
+            'site' => ['Site', Site::class],
+            'period' => ['Accounting period', AccountingPeriod::class],
+            'reference-price' => ['Harga acuan', ReferencePriceHeader::class],
+            'position' => ['Jabatan', PositionHeader::class],
+            'equipment' => ['Alat', EquipmentHeader::class],
+            'cost-category' => ['Kategori biaya', CostCategory::class],
+            'bonus-scheme' => ['Skema bonus', BonusSchemeHeader::class],
+            'target' => ['Target', TargetParameterHeader::class],
+            default => abort(404),
+        };
+    }
+
+    private function foundationDeleteBlockReason(string $resource, Model $model): ?string
+    {
+        return match ($resource) {
+            'company' => $this->tableHasRows('sites', 'company_id', $model->getKey())
+                ? 'Perusahaan tidak bisa dihapus karena masih memiliki site aktif atau histori site. Hapus atau pindahkan site lebih dulu.'
+                : null,
+            'site' => $this->siteDeleteBlockReason($model),
+            'period' => $this->periodDeleteBlockReason($model),
+            'reference-price' => $this->referencePriceDeleteBlockReason($model),
+            'position' => $this->positionDeleteBlockReason($model),
+            'equipment' => $this->equipmentDeleteBlockReason($model),
+            'cost-category' => $this->costCategoryDeleteBlockReason($model),
+            'bonus-scheme' => $this->bonusSchemeDeleteBlockReason($model),
+            'target' => $this->targetDeleteBlockReason($model),
+            default => 'Master data ini tidak bisa dihapus.',
+        };
+    }
+
+    private function siteDeleteBlockReason(Model $model): ?string
+    {
+        $siteId = $model->getKey();
+
+        foreach ([
+            'accounting_periods',
+            'reference_price_headers',
+            'equipment_headers',
+            'target_parameter_headers',
+            'daily_operation_headers',
+            'monthly_payroll_runs',
+            'monthly_overhead_entries',
+            'monthly_tax_entries',
+            'monthly_depreciation_entries',
+            'monthly_interest_entries',
+            'monthly_bonus_entries',
+            'stock_adjustments',
+            'production_adjustments',
+            'report_snapshots',
+            'approval_requests',
+        ] as $table) {
+            if ($this->tableHasRows($table, 'site_id', $siteId)) {
+                return 'Site tidak bisa dihapus karena sudah dipakai transaksi, approval, atau snapshot laporan.';
+            }
+        }
+
+        return null;
+    }
+
+    private function periodDeleteBlockReason(Model $model): ?string
+    {
+        $periodId = $model->getKey();
+
+        foreach ([
+            'daily_operation_headers',
+            'monthly_payroll_runs',
+            'monthly_overhead_entries',
+            'monthly_tax_entries',
+            'monthly_depreciation_entries',
+            'monthly_interest_entries',
+            'monthly_bonus_entries',
+            'stock_adjustments',
+            'production_adjustments',
+            'report_snapshots',
+            'approval_requests',
+            'fuel_stock_transactions',
+            'gold_sales',
+        ] as $table) {
+            if ($this->tableHasRows($table, 'accounting_period_id', $periodId)) {
+                return 'Accounting period tidak bisa dihapus karena sudah memiliki data operasional, closing, atau laporan.';
+            }
+        }
+
+        return null;
+    }
+
+    private function referencePriceDeleteBlockReason(Model $model): ?string
+    {
+        $versionIds = DB::table('reference_price_versions')
+            ->where('reference_price_header_id', $model->getKey())
+            ->pluck('id');
+
+        if ($versionIds->isEmpty()) {
+            return null;
+        }
+
+        if (
+            DB::table('daily_production_entries')->whereIn('gold_price_reference_version_id', $versionIds)->exists()
+            || DB::table('daily_fuel_entries')->whereIn('fuel_price_reference_version_id', $versionIds)->exists()
+        ) {
+            return 'Harga acuan tidak bisa dihapus karena sudah dipakai di histori operasional harian.';
+        }
+
+        return null;
+    }
+
+    private function positionDeleteBlockReason(Model $model): ?string
+    {
+        if ($this->tableHasRows('monthly_payroll_lines', 'position_header_id', $model->getKey())) {
+            return 'Jabatan tidak bisa dihapus karena sudah dipakai di payroll bulanan.';
+        }
+
+        return null;
+    }
+
+    private function equipmentDeleteBlockReason(Model $model): ?string
+    {
+        $equipmentId = $model->getKey();
+
+        foreach ([
+            'daily_equipment_usage_entries',
+            'daily_fuel_entries',
+            'maintenance_events',
+            'sparepart_events',
+        ] as $table) {
+            if ($this->tableHasRows($table, 'equipment_header_id', $equipmentId)) {
+                return 'Alat tidak bisa dihapus karena sudah dipakai pada histori operasional harian.';
+            }
+        }
+
+        return null;
+    }
+
+    private function costCategoryDeleteBlockReason(Model $model): ?string
+    {
+        $categoryId = $model->getKey();
+
+        if (
+            $this->tableHasRows('daily_expense_entries', 'cost_category_id', $categoryId)
+            || $this->tableHasRows('monthly_overhead_entries', 'cost_category_id', $categoryId)
+        ) {
+            return 'Kategori biaya tidak bisa dihapus karena sudah dipakai transaksi biaya harian atau closing.';
+        }
+
+        return null;
+    }
+
+    private function bonusSchemeDeleteBlockReason(Model $model): ?string
+    {
+        if ($this->tableHasRows('monthly_bonus_entries', 'bonus_scheme_header_id', $model->getKey())) {
+            return 'Skema bonus tidak bisa dihapus karena sudah dipakai closing bonus bulanan.';
+        }
+
+        return null;
+    }
+
+    private function targetDeleteBlockReason(Model $model): ?string
+    {
+        if ($this->tableHasRows('report_snapshots', 'site_id', $model->getAttribute('site_id')) && $model->getAttribute('site_id')) {
+            return 'Target site ini tidak bisa dihapus karena sudah dipakai untuk snapshot laporan.';
+        }
+
+        return null;
+    }
+
+    private function tableHasRows(string $table, string $column, mixed $value): bool
+    {
+        if ($value === null) {
+            return false;
+        }
+
+        return DB::table($table)->where($column, $value)->exists();
     }
 }

@@ -169,9 +169,6 @@ onBeforeUnmount(() => {
                     <div class="section-heading">
                         <span class="eyebrow">Ruang Kendali</span>
                         <h2 class="text-2xl font-semibold text-white">{{ hero.title }}</h2>
-                        <p class="mt-2 max-w-3xl text-sm leading-7 text-sand-200/70">
-                            {{ hero.subtitle }}
-                        </p>
                     </div>
                     <div class="grid gap-3 sm:grid-cols-2 xl:min-w-[560px]">
                         <select v-model="filterForm.site_id" class="rounded-2xl border border-white/10 bg-coal-900/80 px-4 py-3 text-white focus:border-amber-300/40 focus:outline-none">
